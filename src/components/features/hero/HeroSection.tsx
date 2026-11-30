@@ -3,7 +3,7 @@ import HeroBuildings from "@/components/features/hero/HeroBuildings";
 import HeroLoginButton from "@/components/features/hero/HeroLoginButton";
 
 const HERO_TITLE_LINE_CLASS =
-  "block bg-[linear-gradient(179.9deg,var(--ms-color-surface)_18.31%,var(--ms-color-primary)_259.55%)] bg-clip-text text-transparent will-change-[transform,opacity] animate-[heroTitleReveal_12s_infinite] motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none forced-colors:bg-none forced-colors:text-[CanvasText]";
+  "block pt-[0.04em] pb-[0.14em] -mt-[0.04em] -mb-[0.14em] bg-[linear-gradient(179.9deg,var(--ms-color-surface)_18.31%,var(--ms-color-primary)_259.55%)] bg-clip-text text-transparent will-change-[transform,opacity] animate-[heroTitleReveal_12s_infinite] motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none forced-colors:bg-none forced-colors:text-[CanvasText]";
 
 export default function HeroSection() {
   return (
@@ -58,7 +58,7 @@ export default function HeroSection() {
           <HeroBrandBadge />
           <h1
             id="hero-title"
-            className="m-0 w-full max-w-[860px] text-center text-[1.625rem] font-bold leading-[1.12] tracking-normal text-balance drop-shadow-[0_2px_5px_rgba(0,0,0,0.25)] sm:text-[clamp(1.75rem,7vw,2.25rem)] md:text-[clamp(1.875rem,1.25rem+2.3vw,2.875rem)]"
+            className="m-0 w-full max-w-[860px] text-center text-[1.625rem] font-bold leading-[1.18] tracking-normal text-balance drop-shadow-[0_2px_5px_rgba(0,0,0,0.25)] sm:text-[clamp(1.75rem,7vw,2.25rem)] md:text-[clamp(1.875rem,1.25rem+2.3vw,2.875rem)]"
             data-node-id="259:575"
           >
             <span className={HERO_TITLE_LINE_CLASS}>Satu Ruang Digital untuk Civitas</span>{" "}
