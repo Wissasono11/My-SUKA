@@ -47,7 +47,7 @@ const CONTACT_ITEMS = [
 export default function SiteFooter() {
   return (
     <footer
-      className="relative isolate overflow-hidden bg-[linear-gradient(111.26deg,var(--ms-color-primary-dark)_21.72%,#1a6d42_47.04%,var(--ms-color-primary-dark)_107.58%)] text-xs text-page"
+      className="relative z-10 isolate overflow-hidden bg-[linear-gradient(111.26deg,var(--ms-color-primary-dark)_21.72%,#1a6d42_47.04%,var(--ms-color-primary-dark)_107.58%)] text-xs text-page"
       data-node-id="363:2698"
       data-name="Footer"
     >

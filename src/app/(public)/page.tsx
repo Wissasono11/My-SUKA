@@ -13,7 +13,7 @@ const jsonLd = {
 export default function HomePage() {
   return (
     <>
-      <main id="konten" className="overflow-x-clip bg-page">
+      <main id="konten" className="relative z-0 overflow-x-clip bg-page">
         <HeroSection />
         <ServicesSection />
         <ConnectedPreviewSection />

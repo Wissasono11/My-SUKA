@@ -8,33 +8,11 @@ const BENEFITS = [
 function MockupBrandBadge() {
   return (
     <div
-      className="relative h-[30px] w-[121px] shrink-0 will-change-[transform,opacity] animate-[heroFadeSlideUp_12s_infinite] motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
+      className="relative inline-flex h-[32px] shrink-0 items-center"
       data-node-id="259:601"
     >
-      <div className="relative ml-[14.5px] -mt-0.5 h-[34px] w-[98px]" data-node-id="259:602">
-        <div
-          className="pointer-events-none absolute top-0 left-0 flex h-[34px] w-[94px] items-center justify-center"
-          data-node-id="259:603"
-          aria-hidden="true"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/mockup/4efde.svg"
-            alt=""
-            width={93}
-            height={31}
-            className="block h-[31px] w-[93px] rotate-[1.97deg]"
-          />
-        </div>
-        <span
-          className="absolute top-1.5 left-6 w-[73px] text-left text-[length:var(--ms-text-button)] font-semibold leading-normal text-brand-primary-dark [text-shadow:0_2px_5px_rgba(0,0,0,0.25)]"
-          data-node-id="259:604"
-        >
-          MySuka
-        </span>
-      </div>
       <div
-        className="absolute top-0 left-0 flex items-center rounded-[20.5px] bg-page px-[5px] py-1 drop-shadow-[0_4px_2.25px_rgba(0,0,0,0.1)]"
+        className="relative z-10 flex size-[30px] shrink-0 items-center justify-center rounded-full bg-page drop-shadow-[0_4px_2.25px_rgba(0,0,0,0.1)]"
         data-node-id="259:605"
         aria-hidden="true"
       >
@@ -59,6 +37,17 @@ function MockupBrandBadge() {
           </div>
         </div>
       </div>
+      <div
+        className="-ml-[15px] flex h-[32px] items-center rounded-r-full border border-l-0 border-border/80 bg-surface/95 pl-[23px] pr-4 shadow-[0_4px_10px_rgba(9,31,19,0.08)] backdrop-blur-[10px]"
+        data-node-id="259:602"
+      >
+        <span
+          className="whitespace-nowrap text-[length:var(--ms-text-button)] font-semibold leading-none text-brand-primary-dark"
+          data-node-id="259:604"
+        >
+          MySuka
+        </span>
+      </div>
     </div>
   );
 }
@@ -72,13 +61,13 @@ export default function ConnectedPreviewSection() {
       data-name="Mockup Section"
     >
       <div
-        className="mx-auto grid max-w-[1032px] grid-cols-1 items-center gap-8 md:grid-cols-[minmax(0,578px)_minmax(0,420px)] md:gap-8"
+        className="mx-auto grid max-w-[1060px] grid-cols-1 items-center gap-8 md:grid-cols-[minmax(0,620px)_minmax(0,400px)] md:gap-10"
         data-node-id="259:587"
       >
         <PortalMockup />
 
         <div
-          className="flex flex-col items-start gap-6 pt-2.5 pb-10 md:pb-6"
+          className="flex flex-col items-start gap-6 pt-2.5 pb-10 md:pb-16"
           data-node-id="259:589"
           data-name="Akses kapan saja"
         >
