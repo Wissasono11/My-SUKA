@@ -169,6 +169,8 @@ def test_header_keamanan_api(client):
 def test_validate_startup_produksi(monkeypatch):
     from app.config import get_settings, validate_startup
     monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "x" * 64)
     monkeypatch.setenv("SISKA_PUBLIC_ORIGIN", "http://siska.mysuka.test")
     with pytest.raises(RuntimeError, match="PUBLIC_ORIGIN"):
         validate_startup(get_settings(), ["siska"])

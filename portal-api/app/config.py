@@ -37,6 +37,8 @@ class Settings:
     redis_url: str | None
     require_pkce: bool
     pkce_services: list[str]
+    identity_api_url: str | None
+    identity_api_key: str | None
 
     @property
     def production(self) -> bool:
@@ -95,6 +97,8 @@ def get_settings() -> Settings:
         redis_url=(e.get("REDIS_URL") or "").strip() or None,
         require_pkce=e.get("SSO_REQUIRE_PKCE") == "1",
         pkce_services=_csv("SSO_PKCE_SERVICES", ""),
+        identity_api_url=(e.get("IDENTITY_API_URL") or "").rstrip("/") or None,
+        identity_api_key=(e.get("IDENTITY_API_KEY") or "").strip() or None,
     )
 
 
@@ -150,6 +154,8 @@ def validate_startup(s: Settings, service_ids: list[str]) -> list[str]:
     if s.legacy_token_handoff and s.production:
         warnings.append("SSO_LEGACY_TOKEN_HANDOFF=1 di produksi: token masih dikirim lewat URL (tidak disarankan)")
     if s.production:
+        if not s.identity_api_url or not s.identity_api_key or len(s.identity_api_key) < 32:
+            raise RuntimeError("IDENTITY_API_URL dan IDENTITY_API_KEY (min. 32 karakter) wajib di produksi")
         if not s.redis_url:
             warnings.append("REDIS_URL kosong: sesi, kode otorisasi, dan rate limit di memori satu proses; restart = semua pengguna login ulang, dan hanya boleh 1 worker/replika")
         if s.redis_url and urlparse(s.redis_url).scheme == "redis" and urlparse(s.redis_url).hostname not in ("localhost", "127.0.0.1", "redis"):

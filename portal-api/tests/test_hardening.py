@@ -53,6 +53,8 @@ def test_cookie_oidc_produksi_host_prefix_secure_path_root(client, monkeypatch):
 def test_startup_produksi_menolak_http_dan_memperingatkan_tanpa_redis(monkeypatch):
     from app.config import validate_startup
     monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "x" * 64)
     monkeypatch.setenv("APP_BASE_URL", "http://mysuka.test")
     with pytest.raises(RuntimeError, match="https"):
         validate_startup(get_settings(), ["sukaketemu"])

@@ -1,15 +1,57 @@
 # docker compose --env-file ../.env.production -f infra/docker-compose.yml up -d --build
 services:
+  identity-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mysuka_identity}
+      POSTGRES_USER: ${POSTGRES_USER:-mysuka_identity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+    volumes: ["identity_pgdata:/var/lib/postgresql/data"]
+    networks: [identity_db_net]
+    expose: ["5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+  identity-api:
+    build: ../identity-server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mysuka_identity}:${POSTGRES_PASSWORD}@identity-db:5432/${POSTGRES_DB:-mysuka_identity}
+      IDENTITY_LOOKUP_API_KEY: ${IDENTITY_LOOKUP_API_KEY:?isi IDENTITY_LOOKUP_API_KEY}
+      IDENTITY_ADMIN_API_KEY: ${IDENTITY_ADMIN_API_KEY:?isi IDENTITY_ADMIN_API_KEY}
+    expose: ["8100"]
+    networks: [identity_net, identity_db_net]
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
   portal-api:
     build: ../portal-api
     restart: unless-stopped
     env_file: ../.env.production
     environment:
       ENV: production
+      IDENTITY_API_URL: http://identity-api:8100
+      IDENTITY_API_KEY: ${IDENTITY_LOOKUP_API_KEY:?isi IDENTITY_LOOKUP_API_KEY}
       REDIS_URL: redis://:${REDIS_PASSWORD:?isi REDIS_PASSWORD di .env.production (openssl rand -hex 32)}@redis:6379/0
     expose: ["8000"]
+    networks: [default, identity_net]
     depends_on:
       redis:
+        condition: service_healthy
+      identity-api:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
@@ -69,6 +111,13 @@ services:
       - caddy_config:/config
     depends_on: [portal-web, portal-api]
 
+networks:
+  identity_net:
+    internal: true
+  identity_db_net:
+    internal: true
+
 volumes:
+  identity_pgdata:
   caddy_data:
   caddy_config:

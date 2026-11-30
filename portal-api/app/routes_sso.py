@@ -17,6 +17,7 @@ from .deps import current_user, http_client, settings_dep
 from .security import client_ip, is_same_origin, rate_limit, rate_limited, safe_return_to
 from .services import SERVICES, get_service
 from .tokens import decode_session, derive_user, sign_logout_token, sign_token
+from .identity_client import resolve_user, IdentityUnavailable, UserNotRegistered, UserNotActive
 
 log = logging.getLogger("mysuka.sso")
 router = APIRouter(prefix="/api/sso")
@@ -89,8 +90,21 @@ async def callback(
     except (google.LoginDenied, httpx.HTTPError, jwt.PyJWTError) as e:
         log.error("callback gagal: %s", type(e).__name__)  # tanpa token/kode di log
         return fail("denied")
+    try:
+        # Google verifies mailbox control; the campus directory is authoritative for profile and role.
+        if s.identity_api_url and s.identity_api_key:
+            user = await resolve_user(s, client, claims["email"])
+        elif s.production:
+            return fail("identity_unavailable")
+        else:
+            user = derive_user(claims["email"], claims.get("name") or claims["email"], claims.get("picture"))
+    except UserNotRegistered:
+        return fail("not_registered")
+    except UserNotActive:
+        return fail("account_inactive")
+    except IdentityUnavailable:
+        return fail("identity_unavailable")
     resp = _redirect(f"{s.base_url}{safe_return_to(return_to)}")
-    user = derive_user(claims["email"], claims.get("name") or claims["email"], claims.get("picture"))
     try:
         _set_session(resp, s, user)
     except store.StoreUnavailable:
