@@ -1,5 +1,5 @@
 import ServiceIcon from "@/components/ui/ServiceIcon";
-import type { ServiceId } from "@/lib/services";
+import type { ServiceId } from "@/constants/services";
 
 interface ServiceIllustrationProps {
   id: ServiceId;

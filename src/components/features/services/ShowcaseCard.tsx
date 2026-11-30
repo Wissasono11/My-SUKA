@@ -1,5 +1,5 @@
 import ServiceIllustration from "@/components/features/services/ServiceIllustration";
-import type { Service } from "@/lib/services";
+import type { Service } from "@/constants/services";
 
 const POSITION_CLASSES: Record<string, string> = {
   center: "z-[6] -translate-x-1/2 -translate-y-1/2",

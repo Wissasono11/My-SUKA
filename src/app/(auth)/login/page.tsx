@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import LoginCard from "@/components/features/auth/LoginCard";
-import { getLoginErrorMessage } from "@/components/features/auth/login-errors";
-import { safeReturnTo } from "@/lib/return-to";
+import { getLoginErrorMessage } from "@/utils/login-errors";
+import { safeReturnTo } from "@/utils/return-to";
 import { getSessionUser } from "@/lib/sso/session";
 
 export const metadata: Metadata = {

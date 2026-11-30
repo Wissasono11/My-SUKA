@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import SiteFooter from "@/components/layout/SiteFooter";
 import SiteHeader from "@/components/layout/SiteHeader";
 import PageContainer from "@/components/ui/PageContainer";
 import ServiceCard from "@/components/ui/ServiceCard";
-import { SERVICES } from "@/lib/services";
+import { SERVICES } from "@/constants/services";
 
 export const metadata: Metadata = {
   title: "Layanan",
@@ -30,7 +29,6 @@ export default function LayananPage() {
           </ul>
         </PageContainer>
       </main>
-      <SiteFooter />
     </>
   );
 }

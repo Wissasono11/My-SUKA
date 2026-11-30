@@ -7,7 +7,7 @@ import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import PageContainer from "@/components/ui/PageContainer";
 import SectionHeading from "@/components/ui/SectionHeading";
 import ServiceCard from "@/components/ui/ServiceCard";
-import { SERVICES } from "@/lib/services";
+import { SERVICES } from "@/constants/services";
 import { getSessionUser } from "@/lib/sso/session";
 
 export const metadata: Metadata = { title: "Beranda Saya", robots: { index: false, follow: false } };

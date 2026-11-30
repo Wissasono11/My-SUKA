@@ -1,5 +1,5 @@
 import ServiceIcon from "@/components/ui/ServiceIcon";
-import type { Service } from "@/lib/services";
+import type { Service } from "@/constants/services";
 
 export default function ServiceCard({ service, index }: { service: Service; index: number }) {
   return (

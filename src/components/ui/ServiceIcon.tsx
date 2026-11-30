@@ -1,4 +1,4 @@
-import type { ServiceId } from "@/lib/services";
+import type { ServiceId } from "@/constants/services";
 
 const PATHS: Record<ServiceId, string> = {
   sukaketemu: "M11 4a7 7 0 105.2 11.7l3.4 3.4 1.4-1.4-3.4-3.4A7 7 0 0011 4zm0 2a5 5 0 110 10 5 5 0 010-10z",

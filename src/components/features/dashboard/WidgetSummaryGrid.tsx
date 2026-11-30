@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
-import { SERVICES } from "@/lib/services";
-import { loadWidgets } from "@/lib/widgets";
+import { SERVICES } from "@/constants/services";
+import { loadWidgets } from "@/services/widgets";
 
 async function Widgets() {
   const widgets = await loadWidgets();

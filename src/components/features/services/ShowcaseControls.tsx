@@ -1,4 +1,4 @@
-import type { Service } from "@/lib/services";
+import type { Service } from "@/constants/services";
 
 interface ShowcaseControlsProps {
   services: readonly Service[];

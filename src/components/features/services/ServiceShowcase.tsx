@@ -2,8 +2,8 @@
 
 import ShowcaseCard from "@/components/features/services/ShowcaseCard";
 import ShowcaseControls from "@/components/features/services/ShowcaseControls";
-import { useCarousel } from "@/components/features/services/useCarousel";
-import { SERVICES } from "@/lib/services";
+import { useCarousel } from "@/hooks/useCarousel";
+import { SERVICES } from "@/constants/services";
 
 const featuredServices = SERVICES;
 const initialIndex = Math.max(0, featuredServices.findIndex((service) => service.id === "siska"));
