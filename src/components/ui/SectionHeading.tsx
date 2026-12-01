@@ -19,19 +19,18 @@ export default function SectionHeading({
 }: SectionHeadingProps) {
   if (align === "center") {
     return (
-      <div className="relative z-[1] mx-auto flex max-w-[647px] flex-col items-center gap-1.5 text-center" data-node-id="164:155">
-        <p className="text-[14px] font-semibold leading-normal text-brand-primary" data-node-id="162:1523">
+      <div className="relative z-[1] mx-auto flex max-w-[647px] flex-col items-center gap-1.5 text-center">
+        <p className="text-[14px] font-semibold leading-normal text-brand-primary">
           {eyebrow}
         </p>
         <h2
           id={id}
           className="text-[26px] font-bold leading-tight tracking-normal text-ink sm:text-[32px]"
-          data-node-id="162:1524"
         >
           {title}
         </h2>
         {description && (
-          <p className="text-[14px] font-normal leading-normal text-ink-muted" data-node-id="162:1525">
+          <p className="text-[14px] font-normal leading-normal text-ink-muted">
             {description}
           </p>
         )}

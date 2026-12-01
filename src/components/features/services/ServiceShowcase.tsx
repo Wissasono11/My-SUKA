@@ -29,8 +29,6 @@ export default function ServiceShowcase() {
       aria-label="Layanan digital MySuka"
       role="region"
       aria-roledescription="carousel"
-      data-node-id="259:583"
-      data-name="Component 2"
       data-active-index={activeIndex}
       data-active-service={activeService?.id}
       tabIndex={0}
@@ -42,7 +40,6 @@ export default function ServiceShowcase() {
         data-carousel-arrow="true"
         onClick={() => move(-1)}
         onPointerDown={(event) => event.stopPropagation()}
-        data-node-id="I259:583;149:671"
         aria-label="Tampilkan layanan sebelumnya"
       >
         <ChevronLeft className="pointer-events-none size-5 text-brand-primary-dark" strokeWidth={2.25} aria-hidden="true" />
@@ -84,7 +81,6 @@ export default function ServiceShowcase() {
         data-carousel-arrow="true"
         onClick={() => move(1)}
         onPointerDown={(event) => event.stopPropagation()}
-        data-node-id="I259:583;149:673"
         aria-label="Tampilkan layanan berikutnya"
       >
         <ChevronRight className="pointer-events-none size-5 text-brand-primary-dark" strokeWidth={2.25} aria-hidden="true" />

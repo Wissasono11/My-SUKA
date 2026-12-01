@@ -46,11 +46,9 @@ export default function SiteFooter() {
   return (
     <footer
       className="relative z-10 isolate overflow-hidden bg-[linear-gradient(111.26deg,var(--ms-color-primary-dark)_21.72%,#1a6d42_47.04%,var(--ms-color-primary-dark)_107.58%)] text-xs text-page"
-      data-node-id="363:2698"
-      data-name="Footer"
     >
       {/* Latar pola batik */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" data-node-id="363:2699" aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/assets/images/background-batik-footer.png"
@@ -64,12 +62,10 @@ export default function SiteFooter() {
       <div className="mx-auto max-w-[1150px] px-6 pt-12 pb-8 md:px-8 md:pt-[69px] md:pb-10">
         <div
           className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[285px_246px_310px] lg:justify-between"
-          data-node-id="363:2702"
-          data-name="Isi footer"
         >
-          <div className="flex flex-col items-start gap-[15px]" data-node-id="363:2703" data-name="MySuka App">
-            <div className="flex items-center gap-2" data-node-id="363:2704">
-              <div className="relative size-[30px] shrink-0" data-node-id="363:2705" aria-hidden="true">
+          <div className="flex flex-col items-start gap-[15px]">
+            <div className="flex items-center gap-2">
+              <div className="relative size-[30px] shrink-0" aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/assets/svg/mysuka.svg"
@@ -79,23 +75,23 @@ export default function SiteFooter() {
                   className="pointer-events-none absolute -top-[0.5px] -left-[4.5px] block size-[39px] max-w-none"
                 />
               </div>
-              <span className="text-[14px] font-bold leading-normal text-surface" data-node-id="363:2758">
+              <span className="text-[14px] font-bold leading-normal text-surface">
                 MySuka
               </span>
             </div>
-            <p className="max-w-[290px] text-xs font-normal leading-normal text-brand-primary-soft" data-node-id="363:2759">
+            <p className="max-w-[290px] text-xs font-normal leading-normal text-brand-primary-soft">
               Portal ekosistem layanan terpadu civitas akademika Universitas Islam Negeri Sunan Kalijaga Yogyakarta.
             </p>
           </div>
 
-          <div className="flex flex-col items-start gap-3" data-node-id="363:2760" data-name="sosial media">
-            <h2 className="text-xs font-bold leading-normal text-surface" data-node-id="363:2762">
+          <div className="flex flex-col items-start gap-3">
+            <h2 className="text-xs font-bold leading-normal text-surface">
               Sosial Media
             </h2>
-            <p className="text-xs font-normal leading-normal text-page" data-node-id="363:2764">
+            <p className="text-xs font-normal leading-normal text-page">
               Ikuti kabar teranyar dan pengumuman resmi civitas:
             </p>
-            <div className="flex items-center gap-2 pt-1" aria-label="Sosial media" data-node-id="363:2765">
+            <div className="flex items-center gap-2 pt-1" aria-label="Sosial media">
               {SOCIAL_LINKS.map((item) => (
                 <a
                   key={item.name}
@@ -111,11 +107,11 @@ export default function SiteFooter() {
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-3 sm:col-span-2 lg:col-span-1" data-node-id="363:2778" data-name="kontak">
-            <h2 className="text-xs font-bold leading-normal text-surface" data-node-id="363:2780">
+          <div className="flex flex-col items-start gap-3 sm:col-span-2 lg:col-span-1">
+            <h2 className="text-xs font-bold leading-normal text-surface">
               Kontak
             </h2>
-            <div className="flex flex-col gap-2" data-node-id="363:2781">
+            <div className="flex flex-col gap-2">
               {CONTACT_ITEMS.map(({ Icon, text }) => (
                 <p key={text} className="flex items-start gap-3 text-xs font-normal leading-normal text-page">
                   <Icon className="mt-0.5 size-3.5 shrink-0 text-brand-primary-soft" strokeWidth={2} aria-hidden="true" />
@@ -126,9 +122,9 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center gap-6 md:mt-[51px]" data-node-id="363:2799" data-name="copyright">
-          <div className="h-[0.5px] w-full bg-surface/80" data-node-id="363:2800" data-name="Pemisah footer" />
-          <p className="text-center text-[11px] font-normal leading-normal text-brand-primary-soft" data-node-id="363:2801">
+        <div className="mt-10 flex flex-col items-center gap-6 md:mt-[51px]">
+          <div className="h-[0.5px] w-full bg-surface/80" />
+          <p className="text-center text-[11px] font-normal leading-normal text-brand-primary-soft">
             Copyright © 2026 <span className="font-semibold">PTIPD - UIN Sunan Kalijaga</span> All Rights Reserved.
           </p>
         </div>
