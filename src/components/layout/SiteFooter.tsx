@@ -49,15 +49,16 @@ export default function SiteFooter() {
       data-node-id="363:2698"
       data-name="Footer"
     >
-      {/* Latar pola batik bermasker */}
+      {/* Latar pola batik (alpha & fade vertikal sudah ter-bake di background-batik-footer.png) */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" data-node-id="363:2699" aria-hidden="true">
-        <div
-          className="absolute inset-x-[-10px] top-0 h-[638px] [mask-image:linear-gradient(to_top,rgba(255,255,255,0.15)_0%,transparent_90%)]"
-          data-node-id="363:2701"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/images/6ce42.png" alt="" className="block size-full object-cover" />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/images/background-batik-footer.png"
+          alt=""
+          width={5760}
+          height={1424}
+          className="block size-full object-cover object-bottom"
+        />
       </div>
 
       <div className="mx-auto max-w-[1150px] px-6 pt-12 pb-8 md:px-8 md:pt-[69px] md:pb-10">
