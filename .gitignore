@@ -21,3 +21,6 @@ public/assets/superapp-navbar.manifest.json
 # Understand-Anything knowledge graph artifacts
 .ua/
 .understand-anything/
+
+# reports
+reports
