@@ -26,17 +26,14 @@ export default async function LoginPage({
     <main
       id="konten"
       className="grid min-h-svh grid-cols-1 bg-page lg:grid-cols-[minmax(0,1fr)_minmax(0,47%)]"
-      data-node-id="171:165"
     >
       <div
         className="flex min-h-svh flex-col justify-between gap-10 px-6 py-7 sm:px-12 sm:py-10 lg:px-[84px] lg:py-[45px]"
-        data-node-id="212:2883"
       >
         <div className="flex items-center">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 rounded-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-4"
-            data-node-id="212:3084"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -49,7 +46,6 @@ export default async function LoginPage({
             />
             <span
               className="bg-gradient-to-b from-[#1d7849] from-[26.92%] to-brand-primary-dark to-[146.15%] bg-clip-text text-[18px] font-semibold leading-normal text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]"
-              data-node-id="212:3089"
             >
               MySuka
             </span>
@@ -57,10 +53,10 @@ export default async function LoginPage({
         </div>
 
         <div className="flex flex-1 items-center justify-center py-4">
-          <LoginCard target={target} errorMessage={getLoginErrorMessage(error)} />
+          <LoginCard errorMessage={getLoginErrorMessage(error)} />
         </div>
 
-        <p className="text-center text-[11px] font-normal text-ink-muted" data-node-id="292:524">
+        <p className="text-center text-[11px] font-normal text-ink-muted">
           Copyright © 2026 <span className="font-semibold">PTIPD - UIN Sunan Kalijaga</span> All Rights Reserved.
         </p>
       </div>
