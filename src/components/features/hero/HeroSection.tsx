@@ -25,7 +25,7 @@ export default function HeroSection() {
           data-node-id="385:6578"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/images/6ce42.png" alt="" className="block size-full object-cover" />
+            <img src="/assets/images/6ce42.png" alt="" className="block size-full object-cover" />
         </div>
       </div>
 
