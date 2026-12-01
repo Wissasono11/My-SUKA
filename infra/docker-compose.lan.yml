@@ -1,6 +1,30 @@
-# Overlay untuk deployment jaringan kampus.
-# Jalankan bersama docker-compose.yml; jangan mengganti file produksi/public yang sudah ada.
+
 services:
   caddy:
+    image: caddy:2
+    container_name: mysuka-caddy-lan
+    restart: unless-stopped
+
+    ports:
+      - "192.168.202.3:80:80"
+      - "192.168.202.3:443:443"
+
     volumes:
       - ./Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      - caddy_lan_data:/data
+      - caddy_lan_config:/config
+
+    networks:
+      - infra_default
+
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy_lan_data:
+  caddy_lan_config:
+
+networks:
+  infra_default:
+    external: true
+    name: infra_default

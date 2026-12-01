@@ -1,104 +1,48 @@
-# My-SUKA LAN deployment.
-# Hostname portal: mysuka.home.arpa
-# Hostname SISKA:  siska.mysuka.home.arpa (origin terpisah untuk isolasi cookie/origin).
-# Sertifikat diterbitkan oleh CA internal Caddy; root CA harus dipercaya setiap perangkat klien.
 
-(hardening) {
-	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options "nosniff"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		-Server
-	}
-}
-
-(service) {
-	handle {args[1]} {
-		reverse_proxy {args[0]} {
-			header_up Host {upstream_hostport}
-			header_up X-Forwarded-For {remote_host}
-			header_up -X-Real-IP
-			header_up -Forwarded
-			header_up Cookie "(?:^|;\s*)(?:__Host-)?mysuka_(?:session|oidc)=[^;]*" ""
-			header_down -Server
-			header_down -X-Powered-By
-		}
-	}
+{
+    admin off
 }
 
 mysuka.home.arpa {
-	tls internal
-	import hardening
+    tls internal
 
-	# /siska di portal utama hanya dialihkan ke origin SISKA yang terpisah.
-	@siska_legacy path /siska /siska/*
-	redir @siska_legacy https://{$SISKA_PUBLIC_HOST}{uri} 308
+    encode zstd gzip
 
-	@probe path_regexp probe ^/\.(env|git|svn|hg|ht|DS_Store)
-	handle @probe {
-		respond "Not Found" 404
-	}
+    header {
+        Strict-Transport-Security "max-age=86400"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
 
-	@apidocs path /api/docs* /api/redoc* /api/openapi.json
-	handle @apidocs {
-		respond "Not Found" 404
-	}
-
-	@healthz path /healthz
-	handle @healthz {
-		respond "Not Found" 404
-	}
-
-	@api path /api/* /.well-known/jwks.json
-	handle @api {
-		request_body {
-			max_size 64KB
-		}
-		reverse_proxy portal-api:8000 {
-			header_up X-Forwarded-For {remote_host}
-			header_up -X-Real-IP
-			header_up -Forwarded
-		}
-	}
-
-	import service {$SUKAKETEMU_ORIGIN} /sukaketemu*
-	import service {$CAMPUSFIX_ORIGIN} /campusfix*
-	import service {$ARCHIVE_ORIGIN} /archive*
-	import service {$PAAS_ORIGIN} /paas*
-	import service {$TERASSC_ORIGIN} /terassc*
-
-	handle {
+	# Next.js API routes: login dan autentikasi frontend
+	@nextauth path /api/auth/*
+	handle @nextauth {
 		reverse_proxy portal-web:3000
 	}
-}
 
-{$SISKA_PUBLIC_HOST} {
-	tls internal
-	import hardening
-	header {
-		Cache-Control "no-store"
-		X-Frame-Options "DENY"
-		Referrer-Policy "same-origin"
-		Cross-Origin-Opener-Policy "same-origin"
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
-	}
+    # Dokumentasi API tidak dipublikasikan.
+    @apidocs path /api/docs /api/docs/* /api/redoc /api/redoc/* /api/openapi.json
+    handle @apidocs {
+        respond "Not Found" 404
+    }
 
-	redir / /siska 308
+    # Healthcheck hanya untuk jaringan internal.
+    @healthz path /healthz
+    handle @healthz {
+        respond "Not Found" 404
+    }
 
-	handle /siska* {
-		reverse_proxy {$SISKA_ORIGIN} {
-			header_up Host {upstream_hostport}
-			header_up X-Forwarded-For {remote_host}
-			header_up -X-Real-IP
-			header_up -Forwarded
-			header_up Cookie "(?:^|;\s*)(?:__Host-)?mysuka_(?:session|oidc)=[^;]*" ""
-			header_down -Server
-			header_down -X-Powered-By
-		}
-	}
+    # Portal API dan JWKS.
+    @api path /api/* /.well-known/jwks.json
+    handle @api {
+        reverse_proxy portal-api:8000
+    }
 
-	handle {
-		respond "Not Found" 404
-	}
+    # Seluruh halaman lainnya diarahkan ke Next.js.
+    handle {
+        reverse_proxy portal-web:3000
+    }
 }
