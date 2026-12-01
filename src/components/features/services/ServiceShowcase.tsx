@@ -13,7 +13,7 @@ const featuredServices: readonly Service[] = SHOWCASE_ORDER.map((id) =>
 const WINDOW_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
 
 const ARROW_BUTTON_CLASS =
-  "absolute top-1/2 z-40 flex h-[44px] w-[43px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-surface/95 p-0 shadow-elevation-1 backdrop-blur-xs transition-[transform,background-color] hover:scale-105 hover:bg-brand-primary-soft/80 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus md:top-[136px] md:translate-y-0";
+  "absolute top-1/2 z-40 flex h-[44px] w-[43px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 transition-[transform,background-color] hover:scale-105 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus md:top-[136px] md:translate-y-0 md:border md:border-border/80 md:bg-surface/95 md:shadow-elevation-1 md:backdrop-blur-xs md:hover:bg-brand-primary-soft/80";
 
 export default function ServiceShowcase() {
   const count = featuredServices.length;
@@ -24,7 +24,7 @@ export default function ServiceShowcase() {
 
   return (
     <div
-      className="relative mx-auto mt-10 flex h-[345px] w-full max-w-[980px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:overflow-visible"
+      className="relative mx-auto mt-8 flex h-[336px] w-full max-w-[360px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:h-[345px] md:max-w-[980px] md:overflow-visible"
       aria-label="Layanan digital MySuka"
       role="region"
       aria-roledescription="carousel"
@@ -45,7 +45,7 @@ export default function ServiceShowcase() {
       </button>
 
       <ul
-        className="relative size-full [--step-1:132px] [--step-2:220px] [--step-3:270px] md:[--step-1:168px] md:[--step-2:256px] md:[--step-3:335px] lg:[--step-1:190px] lg:[--step-2:333px] lg:[--step-3:420px]"
+        className="relative mx-auto h-full w-[248px] overflow-hidden [--step-1:270px] [--step-2:540px] [--step-3:810px] md:w-full md:overflow-visible md:[--step-1:168px] md:[--step-2:256px] md:[--step-3:335px] lg:[--step-1:190px] lg:[--step-2:333px] lg:[--step-3:420px]"
         aria-live="polite"
         aria-atomic="false"
       >

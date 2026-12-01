@@ -103,13 +103,13 @@ export default function ShowcaseCard({
   return (
     <li
       style={motionStyle}
-      className={`group absolute top-1/2 left-1/2 flex h-[329px] w-[240px] origin-center flex-col justify-between overflow-hidden rounded-[12px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
+      className={`group absolute top-1/2 left-1/2 flex h-[290px] w-[212px] origin-center flex-col justify-between overflow-hidden rounded-[11px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] md:h-[329px] md:w-[240px] md:rounded-[12px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
       aria-hidden={!isVisible}
       aria-label={`${index + 1} dari ${count}: ${service.name}`}
       aria-current={isActive ? "true" : undefined}
       role="group"
     >
-      <div className="relative flex size-full flex-col justify-between px-6 pt-9 pb-6">
+      <div className="relative flex size-full flex-col justify-between px-[21px] pt-8 pb-[21px] md:px-6 md:pt-9 md:pb-6">
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity ${MOTION_TRANSITION} ${isActive ? "opacity-100" : "opacity-0"
@@ -125,32 +125,32 @@ export default function ShowcaseCard({
         </div>
 
         <span
-          className={`absolute right-6 top-[15px] z-10 text-right text-[9px] font-bold leading-3 tabular-nums transition-colors ${MOTION_TRANSITION} ${theme.number}`}
+          className={`absolute right-[21px] top-[13px] z-10 text-right text-[8px] font-bold leading-[11px] tabular-nums transition-colors md:right-6 md:top-[15px] md:text-[9px] md:leading-3 ${MOTION_TRANSITION} ${theme.number}`}
         >
           {String(index + 1).padStart(2, "0")}
         </span>
 
-        <div className="relative z-10 flex h-[96px] w-full items-center justify-center">
+        <div className="relative z-10 flex h-[88px] w-full items-center justify-center md:h-[96px]">
           <ServiceIllustration id={service.id} isActive={isActive} />
         </div>
 
-        <div className="relative z-10 flex flex-col items-start gap-2.5">
-          <h3 className={`text-[17px] font-bold leading-[22px] transition-colors ${MOTION_TRANSITION} ${theme.title}`}>
+        <div className="relative z-10 flex flex-col items-start gap-2 md:gap-2.5">
+          <h3 className={`text-[15px] font-bold leading-[20px] transition-colors md:text-[17px] md:leading-[22px] ${MOTION_TRANSITION} ${theme.title}`}>
             {service.title}
           </h3>
-          <p className={`text-xs font-normal leading-[17px] transition-colors ${MOTION_TRANSITION} ${theme.description}`}>
+          <p className={`text-[11px] font-normal leading-[15px] transition-colors md:text-xs md:leading-[17px] ${MOTION_TRANSITION} ${theme.description}`}>
             {service.description}
           </p>
         </div>
 
-        <div className="relative z-10 flex w-full flex-col items-start gap-2.5">
+        <div className="relative z-10 flex w-full flex-col items-start gap-2 md:gap-2.5">
           <span
             aria-hidden="true"
             className={`block h-px w-full transition-colors ${MOTION_TRANSITION} ${theme.divider}`}
           />
           {isActive ? (
             <a
-              className={`inline-flex w-full items-center justify-between text-[11px] font-bold leading-[15px] no-underline transition-colors ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
+              className={`inline-flex w-full items-center justify-between text-[10px] font-bold leading-[13px] no-underline transition-colors md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
               href={`/api/sso/launch?app=${service.id}`}
             >
               <span>
@@ -160,7 +160,7 @@ export default function ShowcaseCard({
               <span aria-hidden="true">→</span>
             </a>
           ) : (
-            <span className={`w-full text-[11px] font-bold leading-[15px] transition-colors ${MOTION_TRANSITION} ${theme.label}`}>
+            <span className={`w-full text-[10px] font-bold leading-[13px] transition-colors md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} ${theme.label}`}>
               {service.name}
             </span>
           )}
