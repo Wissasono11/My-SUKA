@@ -178,11 +178,10 @@ export default function LoginCard({ errorMessage }: LoginCardProps) {
               className="peer sr-only"
             />
             <span
-              className="flex size-5 shrink-0 items-center justify-center rounded-[4px] border border-brand-primary-soft bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors peer-checked:border-brand-primary peer-checked:bg-brand-primary peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2 group-hover:border-brand-primary/60"
+              className="flex size-5 shrink-0 items-center justify-center rounded-[4px] border border-brand-primary-soft bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors peer-checked:border-brand-primary peer-checked:bg-brand-primary peer-checked:[&_svg]:opacity-100 peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2 group-hover:border-brand-primary/60"
               aria-hidden="true"
-
             >
-              {rememberMe && <Check className="size-3.5 text-on-primary" strokeWidth={2.75} aria-hidden="true" />}
+              <Check className="size-3.5 text-on-primary opacity-0 transition-opacity" strokeWidth={2.75} aria-hidden="true" />
             </span>
             <span className="text-[13px] font-normal text-ink-muted" >
               Ingat saya
