@@ -49,7 +49,7 @@ export default function SiteFooter() {
       data-node-id="363:2698"
       data-name="Footer"
     >
-      {/* Latar pola batik (alpha & fade vertikal sudah ter-bake di background-batik-footer.png) */}
+      {/* Latar pola batik */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" data-node-id="363:2699" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
