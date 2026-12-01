@@ -1,0 +1,6 @@
+# Overlay untuk deployment jaringan kampus.
+# Jalankan bersama docker-compose.yml; jangan mengganti file produksi/public yang sudah ada.
+services:
+  caddy:
+    volumes:
+      - ./Caddyfile.lan:/etc/caddy/Caddyfile:ro

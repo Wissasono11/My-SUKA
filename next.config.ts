@@ -11,9 +11,20 @@ const SECURITY = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
+
 const PORTAL_CSP = [
-  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
-  "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${
+    process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""
+  }`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
 ].join("; ");
 
 const config: NextConfig = {
@@ -28,12 +39,36 @@ const config: NextConfig = {
     // Hanya untuk dev/tanpa proxy edge: di VPS, Caddy yang merutekan /api dan JWKS ke portal-api.
     const api = origin("API_ORIGIN");
     return {
+      // Rewrite untuk API dan JWKS, agar bisa diakses dari portal (tanpa CORS) dan dari micro-app (tanpa CORS).
       beforeFiles: [
-        ...(api ? [{ source: "/api/:path*", destination: `${api}/api/:path*` }, { source: "/.well-known/jwks.json", destination: `${api}/.well-known/jwks.json` }] : []),
+        ...(api
+          ? [
+              {
+                source: "/api/sso/:path*",
+                destination: `${api}/api/sso/:path*`,
+              },
+              {
+                source: "/api/widget/:path*",
+                destination: `${api}/api/widget/:path*`,
+              },
+              {
+                source: "/.well-known/jwks.json",
+                destination: `${api}/.well-known/jwks.json`,
+              },
+            ]
+          : []),
+
         ...proxied.flatMap(([id, env]) => [
-        { source: `/${id}`, destination: `${origin(env)}/${id}` },
-        { source: `/${id}/:path*`, destination: `${origin(env)}/${id}/:path*` },
-      ])],
+          {
+            source: `/${id}`,
+            destination: `${origin(env)}/${id}`,
+          },
+          {
+            source: `/${id}/:path*`,
+            destination: `${origin(env)}/${id}/:path*`,
+          },
+        ]),
+      ],
     };
   },
   async headers() {

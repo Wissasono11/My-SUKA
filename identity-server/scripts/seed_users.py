@@ -9,7 +9,7 @@ from app.models import User
 if os.getenv("ENV", "production").lower() == "production" or os.getenv("ALLOW_DUMMY_SEED") != "1":
     raise SystemExit("Refusing seed; set ENV=development and ALLOW_DUMMY_SEED=1")
 
-dummy_password = os.getenv("DUMMY_USER_PASSWORD", "MySuka@2026!")
+dummy_password = os.getenv("DUMMY_USER_PASSWORD", "mysukauin@2026")
 if len(dummy_password) < 12 or len(dummy_password) > 128:
     raise SystemExit("DUMMY_USER_PASSWORD harus 12-128 karakter")
 
