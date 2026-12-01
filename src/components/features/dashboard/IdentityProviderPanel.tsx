@@ -7,7 +7,6 @@ interface IdentityProviderPanelProps {
 const PROVIDER_LABELS: Record<string, string> = {
   google: "Google Identity Provider",
   password: "My-SUKA Password Login",
-  password: "My-SUKA Password Login",
   development: "Development Login",
 };
 
