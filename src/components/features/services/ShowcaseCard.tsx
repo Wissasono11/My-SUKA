@@ -103,7 +103,7 @@ export default function ShowcaseCard({
   return (
     <li
       style={motionStyle}
-      className={`group absolute top-[44%] left-1/2 flex h-[329px] w-[240px] origin-center flex-col justify-between overflow-hidden rounded-[12px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
+      className={`group absolute top-1/2 left-1/2 flex h-[329px] w-[240px] origin-center flex-col justify-between overflow-hidden rounded-[12px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
       aria-hidden={!isVisible}
       aria-label={`${index + 1} dari ${count}: ${service.name}`}
       aria-current={isActive ? "true" : undefined}

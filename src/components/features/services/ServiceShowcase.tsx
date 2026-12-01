@@ -2,7 +2,6 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import ShowcaseCard from "@/components/features/services/ShowcaseCard";
-import ShowcaseControls from "@/components/features/services/ShowcaseControls";
 import { mod, useCarousel } from "@/hooks/useCarousel";
 import { SERVICES, type Service, type ServiceId } from "@/constants/services";
 
@@ -14,7 +13,7 @@ const featuredServices: readonly Service[] = SHOWCASE_ORDER.map((id) =>
 const WINDOW_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
 
 const ARROW_BUTTON_CLASS =
-  "absolute top-[44%] z-40 flex h-[44px] w-[43px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-surface/95 p-0 shadow-elevation-1 backdrop-blur-xs transition-[transform,background-color] hover:scale-105 hover:bg-brand-primary-soft/80 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus md:top-[136px] md:translate-y-0";
+  "absolute top-1/2 z-40 flex h-[44px] w-[43px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-surface/95 p-0 shadow-elevation-1 backdrop-blur-xs transition-[transform,background-color] hover:scale-105 hover:bg-brand-primary-soft/80 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus md:top-[136px] md:translate-y-0";
 
 export default function ServiceShowcase() {
   const count = featuredServices.length;
@@ -25,7 +24,7 @@ export default function ServiceShowcase() {
 
   return (
     <div
-      className="relative mx-auto mt-10 flex h-[390px] w-full max-w-[980px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:h-[417px] md:overflow-visible"
+      className="relative mx-auto mt-10 flex h-[345px] w-full max-w-[980px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:overflow-visible"
       aria-label="Layanan digital MySuka"
       role="region"
       aria-roledescription="carousel"
@@ -86,7 +85,6 @@ export default function ServiceShowcase() {
         <ChevronRight className="pointer-events-none size-5 text-brand-primary-dark" strokeWidth={2.25} aria-hidden="true" />
       </button>
 
-      <ShowcaseControls services={featuredServices} activeIndex={activeIndex} onSelect={goTo} />
       <span className="sr-only">Layanan aktif: {activeService.name}</span>
     </div>
   );
