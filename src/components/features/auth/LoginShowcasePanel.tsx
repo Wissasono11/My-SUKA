@@ -10,7 +10,7 @@ export default function LoginShowcasePanel() {
   return (
     <aside
       aria-label="Informasi ekosistem layanan MySuka"
-      className="relative isolate flex h-full min-h-[480px] flex-col justify-between overflow-hidden rounded-[16px] bg-[linear-gradient(160.93deg,#1d7849_7%,var(--ms-color-primary-dark)_94.08%)] px-7 py-10 text-surface sm:px-10 sm:py-12 lg:min-h-0 lg:px-12 lg:pt-[163px] lg:pb-[74px]"
+      className="relative isolate hidden h-full min-h-[480px] flex-col justify-between overflow-hidden rounded-[16px] bg-[linear-gradient(160.93deg,#1d7849_7%,var(--ms-color-primary-dark)_94.08%)] px-7 py-10 text-surface sm:px-10 sm:py-12 lg:flex lg:min-h-0 lg:px-12 lg:pt-[163px] lg:pb-[74px]"
     >
       {/* Lapisan pola batik bermasker di bagian atas */}
       <div

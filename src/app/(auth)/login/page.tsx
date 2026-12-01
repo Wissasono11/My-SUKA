@@ -61,7 +61,7 @@ export default async function LoginPage({
         </p>
       </div>
 
-      <div className="p-4 pt-0 sm:px-8 sm:pb-8 lg:p-5 lg:pl-0">
+      <div className="hidden lg:block lg:p-5 lg:pl-0">
         <LoginShowcasePanel />
       </div>
     </main>
