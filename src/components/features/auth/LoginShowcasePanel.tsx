@@ -11,17 +11,19 @@ export default function LoginShowcasePanel() {
       data-node-id="401:3202"
       className="relative isolate flex h-full min-h-[480px] flex-col justify-between overflow-hidden rounded-[16px] bg-[linear-gradient(160.93deg,#1d7849_7%,var(--ms-color-primary-dark)_94.08%)] px-7 py-10 text-surface sm:px-10 sm:py-12 lg:min-h-0 lg:px-12 lg:pt-[163px] lg:pb-[74px]"
     >
-      {/* Lapisan pola logo UIN bermasker di bagian atas (proporsi tepat sesuai Figma 401:3225) */}
+      {/* Lapisan pola batik bermasker di bagian atas */}
       <div
-        className="pointer-events-none absolute -top-[6.51%] -left-[32.69%] -z-20 h-[106.51%] w-[142.2%] overflow-hidden [mask-image:url('/login/abc81.svg')] [mask-position:left_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
+        className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
         data-node-id="401:3225"
         aria-hidden="true"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/login/6ce42.png"
+          src="/assets/images/batik-pattern-login.png"
           alt=""
-          className="mt-[-0.78%] ml-[-31.01%] block h-[45.07%] w-[151.26%] max-w-none -rotate-[0.38deg] skew-x-[0.3deg] object-cover"
+          width={2692}
+          height={3932}
+          className="block size-full object-cover object-top"
         />
       </div>
 
@@ -34,14 +36,14 @@ export default function LoginShowcasePanel() {
         <div className="relative h-full w-[106.84%]" data-node-id="401:3234">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/login/dc57c.png"
+            src="/assets/images/dc57c.png"
             alt=""
             width={719}
             height={404}
             className="block size-full object-cover object-left-top"
           />
           <div
-            className="absolute inset-0 bg-[#0b3520] mix-blend-color [mask-image:url('/login/dc57c.png')] [mask-position:left_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
+            className="absolute inset-0 bg-[#0b3520] mix-blend-color [mask-image:url('/assets/images/dc57c.png')] [mask-position:left_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
             data-node-id="401:3238"
           />
         </div>

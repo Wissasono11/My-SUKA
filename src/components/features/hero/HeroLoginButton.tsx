@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogIn } from "lucide-react";
 
 export default function HeroLoginButton() {
   return (
@@ -23,14 +24,7 @@ export default function HeroLoginButton() {
               Masuk Dengan Akun UIN
             </span>
             <span className="inline-flex h-[22px] w-5 shrink-0 items-center justify-center" data-node-id="40:5" aria-hidden="true">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/hero/d39d2.svg"
-                alt=""
-                width={20}
-                height={22}
-                className="block h-[22px] w-5"
-              />
+              <LogIn className="size-[18px] text-ink-muted" strokeWidth={2} />
             </span>
           </span>
         </span>

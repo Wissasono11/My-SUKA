@@ -35,29 +35,18 @@ export default async function LoginPage({
         <div className="flex items-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-4"
+            className="inline-flex items-center gap-1.5 rounded-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-4"
             data-node-id="212:3084"
           >
-            <span className="relative h-[36px] w-[31px] shrink-0" aria-hidden="true" data-node-id="259:1002">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/login/dbd8d.svg"
-                alt=""
-                width={31}
-                height={36}
-                className="block h-[36px] w-[31px]"
-              />
-              <span className="absolute inset-[16.92%_17.4%_18.96%_17.71%]" data-node-id="259:1011">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/login/3f13d.svg"
-                  alt=""
-                  width={20}
-                  height={23}
-                  className="block size-full"
-                />
-              </span>
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/svg/mysuka-login.svg"
+              alt=""
+              width={31}
+              height={36}
+              className="block h-[36px] w-[31px] shrink-0"
+              aria-hidden="true"
+            />
             <span
               className="bg-gradient-to-b from-[#1d7849] from-[26.92%] to-brand-primary-dark to-[146.15%] bg-clip-text text-[18px] font-semibold leading-normal text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]"
               data-node-id="212:3089"

@@ -21,11 +21,11 @@ export default function HeroSection() {
       />
       <div className="pointer-events-none absolute inset-0 -z-30 overflow-hidden" data-node-id="385:6576" aria-hidden="true">
         <div
-          className="absolute -inset-x-[120px] -top-3 -bottom-[54px] opacity-10 [mask-image:url('/hero/d9c0b.svg')] [mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%]"
+          className="absolute -inset-x-[120px] -top-3 -bottom-[54px] opacity-10 [mask-image:linear-gradient(160deg,white_0%,transparent_44%,white_98%)]"
           data-node-id="385:6578"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/hero/6ce42.png" alt="" className="block size-full object-cover" />
+          <img src="/assets/images/6ce42.png" alt="" className="block size-full object-cover" />
         </div>
       </div>
 

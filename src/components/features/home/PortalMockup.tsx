@@ -12,7 +12,7 @@ export default function PortalMockup() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/mockup/1d745.png"
+          src="/assets/images/1d745.png"
           alt="Pratinjau portal MySuka pada layar desktop iMac 24 inci"
           className="absolute top-[-16.18%] left-[-28.84%] block h-[127.47%] w-[157.9%] max-w-none"
         />
@@ -25,7 +25,7 @@ export default function PortalMockup() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/mockup/b5617.png"
+          src="/assets/images/b5617.png"
           alt="Pratinjau portal MySuka pada layar ponsel"
           className="absolute top-[-27.78%] left-[-101.87%] block h-[155.19%] w-[302.57%] max-w-none"
         />

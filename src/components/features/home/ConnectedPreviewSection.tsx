@@ -12,30 +12,18 @@ function MockupBrandBadge() {
       data-node-id="259:601"
     >
       <div
-        className="relative z-10 flex size-[30px] shrink-0 items-center justify-center rounded-full bg-page drop-shadow-[0_4px_2.25px_rgba(0,0,0,0.1)]"
+        className="relative z-10 size-[30px] shrink-0"
         data-node-id="259:605"
         aria-hidden="true"
       >
-        <div className="relative h-[22px] w-5 shrink-0" data-node-id="259:606">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/mockup/10e64.svg"
-            alt=""
-            width={20}
-            height={22}
-            className="block h-[22px] w-5"
-          />
-          <div className="absolute inset-[16.92%_17.4%_18.96%_17.71%]" data-node-id="259:615">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/mockup/00e5f.svg"
-              alt=""
-              width={13}
-              height={14}
-              className="block size-full"
-            />
-          </div>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/svg/mysuka.svg"
+          alt=""
+          width={39}
+          height={39}
+          className="pointer-events-none absolute -top-[0.5px] -left-[4.5px] block size-[39px] max-w-none"
+        />
       </div>
       <div
         className="-ml-[15px] flex h-[32px] items-center rounded-r-full border border-l-0 border-border/80 bg-surface/95 pl-[23px] pr-4 shadow-[0_4px_10px_rgba(9,31,19,0.08)] backdrop-blur-[10px]"

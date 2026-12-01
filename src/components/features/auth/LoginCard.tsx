@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Lock, User } from "lucide-react";
 
 interface LoginCardProps {
   target: string;
@@ -144,15 +144,7 @@ export default function LoginCard({ target, errorMessage }: LoginCardProps) {
             Email / NIM
           </label>
           <div className={fieldBoxClass(errors.identifier)} data-node-id="212:2894">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/login/4221f.svg"
-              alt=""
-              width={14}
-              height={14}
-              className="size-[13.333px] shrink-0"
-              aria-hidden="true"
-            />
+            <User className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />
             <input
               ref={identifierRef}
               id={identifierId}
@@ -187,15 +179,7 @@ export default function LoginCard({ target, errorMessage }: LoginCardProps) {
             Kata Sandi
           </label>
           <div className={fieldBoxClass(errors.password)} data-node-id="212:2903">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/login/aaf62.svg"
-              alt=""
-              width={14}
-              height={18}
-              className="h-[17.5px] w-[13.333px] shrink-0"
-              aria-hidden="true"
-            />
+            <Lock className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />
             <input
               ref={passwordRef}
               id={passwordId}
@@ -296,34 +280,9 @@ export default function LoginCard({ target, errorMessage }: LoginCardProps) {
             data-node-id="212:2923"
           >
             <span>Masuk</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/login/03d99.svg"
-              alt=""
-              width={12}
-              height={12}
-              className="size-3 shrink-0"
-              aria-hidden="true"
-            />
+            <ArrowRight className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
           </button>
         </div>
-
-        {ssoNotice && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="rounded-md border border-brand-primary/25 bg-brand-primary-soft px-3.5 py-3 text-left text-xs leading-relaxed text-ink"
-          >
-            Login menggunakan kata sandi NIM/Email belum terhubung ke direktori kampus.{" "}
-            <a
-              href={ssoHref}
-              className="font-semibold text-brand-primary underline underline-offset-2 hover:text-brand-primary-dark"
-            >
-              Masuk melalui SSO Google UIN
-            </a>
-            .
-          </div>
-        )}
       </form>
 
       {/* Bantuan */}

@@ -6,102 +6,70 @@ interface ServiceIllustrationProps {
   isActive: boolean;
 }
 
+const SERVICE_SVG_MAP: Partial<
+  Record<
+    ServiceId,
+    { src: string; width: number; height: number; className: string; invertOnActive: boolean }
+  >
+> = {
+  sukaketemu: {
+    src: "/assets/svg/sukaketemu.svg",
+    width: 138,
+    height: 70,
+    className: "h-[68px] w-auto max-w-full",
+    invertOnActive: true,
+  },
+  campusfix: {
+    src: "/assets/svg/campusfix.svg",
+    width: 158,
+    height: 78,
+    className: "h-[74px] w-auto max-w-full",
+    invertOnActive: true,
+  },
+  siska: {
+    src: "/assets/svg/siska.svg",
+    width: 192,
+    height: 100,
+    className: "h-[92px] w-auto max-w-full",
+    invertOnActive: false,
+  },
+  archive: {
+    src: "/assets/svg/archieve.svg",
+    width: 84,
+    height: 65,
+    className: "h-[65px] w-auto max-w-full",
+    invertOnActive: true,
+  },
+  paas: {
+    src: "/assets/svg/paas.svg",
+    width: 138,
+    height: 60,
+    className: "h-[60px] w-auto max-w-full",
+    invertOnActive: true,
+  },
+};
+
 export default function ServiceIllustration({ id, isActive }: ServiceIllustrationProps) {
-  const monochromeInvert = isActive ? "brightness-0 invert" : "";
+  const asset = SERVICE_SVG_MAP[id];
 
-  if (id === "sukaketemu") {
-    return (
-      <div className={`relative h-[58px] w-[81px] drop-shadow-[0_1.7px_2.1px_rgba(0,0,0,0.15)] ${monochromeInvert}`}>
-        <div className="absolute inset-[34.62%_40.69%_0_0]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/733c2.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[0_0_13.46%_39.31%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/e65cd.svg" alt="" className="block size-full" />
-        </div>
-      </div>
-    );
-  }
+  if (asset) {
+    const filterClass = asset.invertOnActive
+      ? isActive
+        ? "brightness-0 invert"
+        : ""
+      : isActive
+        ? ""
+        : "drop-shadow-[0_1px_2px_rgba(15,74,44,0.28)]";
 
-  if (id === "campusfix") {
     return (
-      <div className={`relative h-[67px] w-[94px] ${monochromeInvert}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/layanan/6b510.svg" alt="" className="block size-full" />
-      </div>
-    );
-  }
-
-  if (id === "siska") {
-    if (!isActive) {
-      return (
-        <span className="text-brand-primary">
-          <ServiceIcon id="siska" size={56} />
-        </span>
-      );
-    }
-    return (
-      <div className="relative h-[84px] w-[85px] drop-shadow-[0_2px_3px_rgba(0,0,0,0.15)]">
-        <div className="absolute inset-[0_21.23%_29.83%_21.23%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/1b267.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[40.69%_54.79%_0_0]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/aa7bd.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[40.69%_0_0_54.79%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/62c66.svg" alt="" className="block size-full" />
-        </div>
-      </div>
-    );
-  }
-
-  if (id === "archive") {
-    return (
-      <div className={`relative h-[64px] w-[83px] ${monochromeInvert}`}>
-        <div className="absolute inset-[19.44%_8.7%_4.17%_8.7%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/9ea37.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[0_38.19%_29.83%_17%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/15045.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[3.47%_13.56%_30.53%_45.45%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/89c3e.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[41.03%_10.85%_4.16%_0]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/6273c.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[66.7%_0_0_73.81%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/2b655.svg" alt="" className="block size-full" />
-        </div>
-      </div>
-    );
-  }
-
-  if (id === "paas") {
-    return (
-      <div className={`relative h-[56px] w-[72px] ${monochromeInvert}`}>
-        <div className="absolute inset-[19.17%_64.21%_6.5%_0]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/61607.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[0_21.65%_5.33%_18.2%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/a63a2.svg" alt="" className="block size-full" />
-        </div>
-        <div className="absolute inset-[60.67%_0.15%_0_63.76%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/a6e01.svg" alt="" className="block size-full" />
-        </div>
-      </div>
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={asset.src}
+        alt=""
+        width={asset.width}
+        height={asset.height}
+        className={`block object-contain transition-[filter] duration-[400ms] ease-in-out ${asset.className} ${filterClass}`}
+      />
     );
   }
 

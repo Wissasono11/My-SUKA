@@ -1,142 +1,180 @@
+import type { CSSProperties } from "react";
 import ServiceIllustration from "@/components/features/services/ServiceIllustration";
 import type { Service } from "@/constants/services";
-
-const POSITION_CLASSES: Record<string, string> = {
-  center: "z-[6] -translate-x-1/2 -translate-y-1/2",
-  "left-1":
-    "z-[4] -translate-x-[calc(50%+132px)] -translate-y-1/2 md:-translate-x-[calc(50%+190px)]",
-  "left-2":
-    "hidden md:flex z-[2] -translate-x-[calc(50%+333px)] -translate-y-1/2",
-  "right-1":
-    "z-[4] translate-x-[calc(-50%+132px)] -translate-y-1/2 md:translate-x-[calc(-50%+190px)]",
-  "right-2":
-    "hidden md:flex z-[2] translate-x-[calc(-50%+333px)] -translate-y-1/2",
-};
 
 interface ShowcaseCardProps {
   service: Service;
   index: number;
   count: number;
-  position: string;
-  visible: boolean;
+  offset: number;
+  isDragging: boolean;
   isActive: boolean;
+  onSelect: () => void;
+}
+
+const MOTION_TRANSITION = "duration-[400ms] ease-in-out motion-reduce:transition-none";
+
+/** Dua kondisi desain Figma (144:17342): kartu tengah hijau gradient vs kartu samping putih. */
+const CARD_THEMES = {
+  active: {
+    surface:
+      "bg-[#104e2e] text-on-primary shadow-[0_2px_6px_0_rgba(9,31,19,0.1),0_12px_28px_-5px_rgba(9,31,19,0.2)]",
+    number: "text-brand-primary-soft",
+    title: "text-surface",
+    description: "text-brand-primary-soft",
+    divider: "bg-brand-primary-soft/30",
+    label: "text-surface",
+  },
+  inactive: {
+    number: "text-brand-primary",
+    title: "text-brand-primary-dark",
+    description: "text-ink-muted",
+    divider: "bg-brand-primary/[0.22]",
+    label: "text-brand-primary",
+  },
+} as const;
+
+const INACTIVE_SHADOW = {
+  inner:
+    "bg-surface text-ink shadow-[0_1px_4px_0_rgba(9,31,19,0.08),0_6px_18px_-3px_rgba(9,31,19,0.14)] hover:shadow-[0_8px_22px_-3px_rgba(21,94,56,0.2)]",
+  outer:
+    "bg-surface text-ink shadow-[0_1px_3px_0_rgba(9,31,19,0.06),0_4px_12px_-2px_rgba(9,31,19,0.1)] hover:shadow-[0_6px_18px_-2px_rgba(21,94,56,0.18)]",
+} as const;
+
+function getCardTransformMetrics(offset: number): { xExpr: string; scale: number; zIndex: number } {
+  const abs = Math.abs(offset);
+  const sign = offset < 0 ? -1 : 1;
+
+  let xExpr = "0px";
+  if (abs <= 1) {
+    xExpr = `calc(var(--step-1) * ${offset.toFixed(4)})`;
+  } else if (abs <= 2) {
+    xExpr = `calc(${sign} * (var(--step-1) + (var(--step-2) - var(--step-1)) * ${(abs - 1).toFixed(4)}))`;
+  } else {
+    xExpr = `calc(${sign} * (var(--step-2) + (var(--step-3) - var(--step-2)) * ${Math.min(1, abs - 2).toFixed(4)}))`;
+  }
+
+  let scale = 1;
+  if (abs <= 1) {
+    scale = 1 - 0.195 * abs;
+  } else if (abs <= 2) {
+    scale = 0.805 - 0.1 * (abs - 1);
+  } else {
+    scale = Math.max(0.46, 0.705 - 0.245 * Math.min(1, abs - 2));
+  }
+
+  return { xExpr, scale, zIndex: Math.max(1, Math.round(30 - abs * 10)) };
+}
+
+function getVisibilityClass(absOffset: number): string {
+  if (absOffset <= 1.25) return "opacity-100";
+  if (absOffset <= 2.25) return "opacity-0 pointer-events-none md:opacity-100 md:pointer-events-auto";
+  return "opacity-0 pointer-events-none";
 }
 
 export default function ShowcaseCard({
   service,
   index,
   count,
-  position,
-  visible,
+  offset,
+  isDragging,
   isActive,
+  onSelect,
 }: ShowcaseCardProps) {
-  const isOuter = position === "left-2" || position === "right-2";
-  const posClass = visible
-    ? (POSITION_CLASSES[position] ?? "")
-    : "pointer-events-none -translate-x-1/2 -translate-y-1/2 scale-[0.72] opacity-0";
+  const absOffset = Math.abs(offset);
+  const isVisible = absOffset <= 2.25;
+  const theme = isActive ? CARD_THEMES.active : CARD_THEMES.inactive;
+  const surfaceClass = isActive
+    ? CARD_THEMES.active.surface
+    : absOffset > 1.5
+      ? INACTIVE_SHADOW.outer
+      : INACTIVE_SHADOW.inner;
+  const { xExpr, scale, zIndex } = getCardTransformMetrics(offset);
 
-  const sizeClass = isActive
-    ? "h-[329px] w-[240px] rounded-[12px] bg-[#104e2e] px-6 pt-9 pb-6 text-on-primary shadow-[0_2px_6px_0_rgba(9,31,19,0.1),0_12px_28px_-5px_rgba(9,31,19,0.2)]"
-    : isOuter
-      ? "h-[232px] w-[170px] rounded-[8.586px] bg-surface px-4 pt-5 pb-4 text-ink shadow-[0_1px_3px_0_rgba(9,31,19,0.06),0_4px_12px_-2px_rgba(9,31,19,0.1)]"
-      : "h-[264px] w-[198px] rounded-[10px] bg-surface px-5 pt-6 pb-5 text-ink shadow-[0_1px_4px_0_rgba(9,31,19,0.08),0_6px_18px_-3px_rgba(9,31,19,0.14)]";
+  const motionStyle: CSSProperties = {
+    transform: `translate3d(calc(-50% + ${xExpr}), -50%, 0) scale(${scale.toFixed(4)})`,
+    zIndex,
+  };
+
+  const transitionClass = isDragging
+    ? "transition-none"
+    : `transition-[transform,opacity,box-shadow,background-color] ${MOTION_TRANSITION}`;
 
   return (
     <li
-      className={`absolute top-[47%] left-1/2 flex flex-col justify-between overflow-hidden backface-hidden will-change-[transform,opacity,box-shadow] transition-[transform,opacity,box-shadow,width,height] duration-[620ms] ease-[cubic-bezier(.22,.75,.25,1)] ${sizeClass} ${posClass} ${visible ? "opacity-100" : "opacity-0"}`}
-      aria-hidden={!visible}
+      style={motionStyle}
+      className={`group absolute top-[44%] left-1/2 flex h-[329px] w-[240px] origin-center flex-col justify-between overflow-hidden rounded-[12px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
+      aria-hidden={!isVisible}
       aria-label={`${index + 1} dari ${count}: ${service.name}`}
       aria-current={isActive ? "true" : undefined}
       role="group"
     >
-      {isActive && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(150.86deg,var(--ms-color-primary-dark)_20.43%,#197041_119.77%)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[-12px] top-[196px] h-[142px] opacity-15 [mask-image:url('/layanan/57c21.svg')] [mask-repeat:no-repeat] [mask-size:240px_329px]"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/layanan/835df.png" alt="" className="block size-full object-cover" />
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-[55px] -right-5 size-32 rounded-full bg-[rgba(255,223,152,0.15)] blur-[24px] [mask-image:url('/layanan/4241f.svg')]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[215px] -left-32 size-32 rounded-full bg-[rgba(255,223,152,0.15)] blur-[24px] [mask-image:url('/layanan/4241f.svg')]"
-          />
-        </>
-      )}
-
-      <span
-        className={`absolute right-4 top-3.5 z-10 text-right font-bold ${
-          isActive
-            ? "right-6 top-[15px] text-[9px] leading-3 text-brand-primary-soft"
-            : isOuter
-              ? "text-[7px] leading-[10px] text-brand-primary"
-              : "right-[18px] top-4 text-[8px] leading-normal text-brand-primary"
-        }`}
-      >
-        {String(index + 1).padStart(2, "0")}
-      </span>
-
-      <div
-        className={`relative z-10 flex w-full items-center justify-center ${
-          isActive ? "h-[100px]" : isOuter ? "h-[60px]" : "h-[76px]"
-        }`}
-      >
-        <ServiceIllustration id={service.id} isActive={isActive} />
-      </div>
-
-      <div className={`relative z-10 flex flex-col items-start ${isActive ? "gap-2.5" : isOuter ? "gap-1.5" : "gap-2"}`}>
-        <h3
-          className={`font-bold ${
-            isActive
-              ? "text-[17px] leading-[23px] text-surface"
-              : isOuter
-                ? "text-[12px] leading-4 text-brand-primary-dark"
-                : "text-[14px] leading-[19px] text-brand-primary-dark"
-          }`}
-        >
-          {service.title}
-        </h3>
-        <p
-          className={`font-normal ${
-            isActive
-              ? "text-xs leading-[17px] text-brand-primary-soft"
-              : isOuter
-                ? "text-[9px] leading-3 text-ink-muted"
-                : "text-[10px] leading-[14px] text-ink-muted"
-          }`}
-        >
-          {service.description}
-        </p>
-      </div>
-
-      <div className={`relative z-10 flex w-full flex-col items-start ${isActive ? "gap-2.5" : isOuter ? "gap-[7px]" : "gap-2"}`}>
-        <span
+      <div className="relative flex size-full flex-col justify-between px-6 pt-9 pb-6">
+        <div
           aria-hidden="true"
-          className={`block h-px w-full ${isActive ? "bg-white/25" : "bg-border"}`}
-        />
-        <a
-          className={`w-full font-bold no-underline hover:underline ${
-            isActive
-              ? "text-[11px] leading-[15px] text-surface"
-              : isOuter
-                ? "text-[8px] leading-[11px] text-brand-primary"
-                : "text-[9px] leading-3 text-brand-primary"
-          }`}
-          tabIndex={isActive ? 0 : -1}
-          href={`/api/sso/launch?app=${service.id}`}
+          className={`pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity ${MOTION_TRANSITION} ${isActive ? "opacity-100" : "opacity-0"
+            }`}
         >
-          {service.name}
-          <span className="sr-only"> (masuk otomatis)</span>
-        </a>
+          <div className="absolute inset-0 rounded-[inherit] bg-[linear-gradient(150.86deg,var(--ms-color-primary-dark)_20.43%,#197041_119.77%)]" />
+          <div className="absolute inset-x-[-12px] top-[196px] h-[142px] opacity-15 [mask-image:linear-gradient(25deg,white_0%,transparent_100%)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/images/835df.png" alt="" className="block size-full object-cover" />
+          </div>
+          <div className="absolute -top-[55px] -right-5 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />
+          <div className="absolute top-[215px] -left-32 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />
+        </div>
+
+        <span
+          className={`absolute right-6 top-[15px] z-10 text-right text-[9px] font-bold leading-3 tabular-nums transition-colors ${MOTION_TRANSITION} ${theme.number}`}
+        >
+          {String(index + 1).padStart(2, "0")}
+        </span>
+
+        <div className="relative z-10 flex h-[96px] w-full items-center justify-center">
+          <ServiceIllustration id={service.id} isActive={isActive} />
+        </div>
+
+        <div className="relative z-10 flex flex-col items-start gap-2.5">
+          <h3 className={`text-[17px] font-bold leading-[22px] transition-colors ${MOTION_TRANSITION} ${theme.title}`}>
+            {service.title}
+          </h3>
+          <p className={`text-xs font-normal leading-[17px] transition-colors ${MOTION_TRANSITION} ${theme.description}`}>
+            {service.description}
+          </p>
+        </div>
+
+        <div className="relative z-10 flex w-full flex-col items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className={`block h-px w-full transition-colors ${MOTION_TRANSITION} ${theme.divider}`}
+          />
+          {isActive ? (
+            <a
+              className={`inline-flex w-full items-center justify-between text-[11px] font-bold leading-[15px] no-underline transition-colors ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
+              href={`/api/sso/launch?app=${service.id}`}
+            >
+              <span>
+                {service.name}
+                <span className="sr-only"> (masuk otomatis)</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </a>
+          ) : (
+            <span className={`w-full text-[11px] font-bold leading-[15px] transition-colors ${MOTION_TRANSITION} ${theme.label}`}>
+              {service.name}
+            </span>
+          )}
+        </div>
+
+        {!isActive && (
+          <button
+            type="button"
+            onClick={onSelect}
+            tabIndex={isVisible ? 0 : -1}
+            aria-label={`Tampilkan ${service.name}: ${service.title}`}
+            className="absolute inset-0 z-20 cursor-pointer rounded-[inherit] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+          />
+        )}
       </div>
     </li>
   );

@@ -12,7 +12,10 @@ export default function ShowcaseControls({
   onSelect,
 }: ShowcaseControlsProps) {
   return (
-    <div className="absolute bottom-0 left-1/2 z-[12] flex -translate-x-1/2 items-center gap-3.5 md:bottom-[1px]">
+    <div
+      data-carousel-controls="true"
+      className="absolute bottom-0 left-1/2 z-[12] flex -translate-x-1/2 items-center gap-3.5 md:bottom-[1px]"
+    >
       <span
         className="text-[11px] font-extrabold tracking-[0.08em] text-brand-primary tabular-nums"
         aria-live="polite"
