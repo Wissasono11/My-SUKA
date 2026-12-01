@@ -28,7 +28,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="id" className={jakarta.variable}>
       <body>
-        <a className="skip-link" href="#konten">Lewati ke konten utama</a>
+        <a
+          className="fixed -top-[100px] left-4 z-[100] rounded-md bg-surface px-4 py-3 text-ink shadow-elevation-2 focus:top-3"
+          href="#konten"
+        >
+          Lewati ke konten utama
+        </a>
         {children}
       </body>
     </html>

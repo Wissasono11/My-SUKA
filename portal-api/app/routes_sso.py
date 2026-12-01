@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -8,7 +9,7 @@ import httpx
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from . import audit, google, store
@@ -17,14 +18,14 @@ from .deps import current_user, http_client, settings_dep
 from .security import client_ip, is_same_origin, rate_limit, rate_limited, safe_return_to
 from .services import SERVICES, get_service
 from .tokens import decode_session, derive_user, sign_logout_token, sign_token
-from .identity_client import resolve_user, IdentityUnavailable, UserNotRegistered, UserNotActive
+from .identity_client import resolve_user, authenticate_user, IdentityUnavailable, UserNotRegistered, UserNotActive, InvalidCredentials
 
 log = logging.getLogger("mysuka.sso")
 router = APIRouter(prefix="/api/sso")
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def _set_session(resp: RedirectResponse, s: Settings, user: dict) -> None:
+def _set_session(resp: Response, s: Settings, user: dict) -> None:
     resp.set_cookie(
         s.session_cookie, sign_token(user, s.session_ttl), max_age=s.session_ttl,
         httponly=True, secure=s.production, samesite="lax", path="/",
@@ -33,6 +34,55 @@ def _set_session(resp: RedirectResponse, s: Settings, user: dict) -> None:
 
 def _redirect(url: str, status: int = 307) -> RedirectResponse:
     return RedirectResponse(url, status_code=status, headers=NO_STORE)
+
+
+class PasswordLoginRequest(BaseModel):
+    identifier: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=256)
+
+
+@router.post("/password")
+async def password_login(
+    payload: PasswordLoginRequest, request: Request,
+    s: Settings = Depends(settings_dep), client: httpx.AsyncClient = Depends(http_client),
+):
+    """Login password melalui direktori pusat; hanya cookie sesi HttpOnly yang dikembalikan ke browser."""
+    ip = client_ip(request)
+    if not is_same_origin(request, s.base_url, s.allowed_origins, allow_loopback=not s.production):
+        return JSONResponse({"error": "forbidden"}, status_code=403, headers=NO_STORE)
+    identifier = payload.identifier.strip()
+    identifier_key = hashlib.sha256(identifier.lower().encode()).hexdigest()
+    ip_ok, ip_retry = rate_limit(f"password-login-ip:{ip}", 10, 60)
+    id_ok, id_retry = rate_limit(f"password-login-id:{identifier_key}", 5, 300)
+    if not ip_ok or not id_ok:
+        audit.event("rate_limited", reason="password_login", ip=audit.mask_ip(ip))
+        retry = max(ip_retry if not ip_ok else 0, id_retry if not id_ok else 0)
+        return JSONResponse(
+            {"error": "rate_limited"}, status_code=429,
+            headers={**NO_STORE, "Retry-After": str(max(1, retry))},
+        )
+    try:
+        user = await authenticate_user(s, client, identifier, payload.password)
+    except InvalidCredentials:
+        audit.event("login_denied", reason="password_invalid", ip=audit.mask_ip(ip))
+        return JSONResponse({"error": "invalid_credentials"}, status_code=401, headers=NO_STORE)
+    except IdentityUnavailable:
+        audit.event("login_denied", reason="identity_unavailable", ip=audit.mask_ip(ip))
+        return JSONResponse({"error": "identity_unavailable"}, status_code=503, headers=NO_STORE)
+
+    user.update({
+        "identity_provider": "password",
+        "email_verified": False,
+        "identity_source": "central_identity_directory",
+    })
+    response = JSONResponse({"success": True}, headers=NO_STORE)
+    try:
+        _set_session(response, s, user)
+    except store.StoreUnavailable:
+        audit.event("login_denied", reason="session_store_unavailable", ip=audit.mask_ip(ip))
+        return JSONResponse({"error": "unavailable"}, status_code=503, headers=NO_STORE)
+    audit.event("login_success", user=user["id"], reason="password", ip=audit.mask_ip(ip))
+    return response
 
 
 @router.get("/login")
@@ -44,7 +94,14 @@ async def login(request: Request, returnTo: str | None = None, s: Settings = Dep
 
     if not s.google_configured and not s.production and s.dev_login:  # hanya pengembangan lokal
         resp = _redirect(f"{s.base_url}{target}")
-        user = {**derive_user("23106050017@student.uin-suka.ac.id", "Ahmad Zamroni"), "faculty": "SAINTEK", "department": "Informatika"}
+        user = {
+            **derive_user("23106050017@student.uin-suka.ac.id", "Ahmad Zamroni"),
+            "faculty": "SAINTEK",
+            "department": "Informatika",
+            "identity_provider": "development",
+            "email_verified": False,
+            "identity_source": "development_fixture",
+        }
         _set_session(resp, s, user)
         return resp
     if not s.google_configured:
@@ -90,9 +147,10 @@ async def callback(
     except (google.LoginDenied, httpx.HTTPError, jwt.PyJWTError) as e:
         log.error("callback gagal: %s", type(e).__name__)  # tanpa token/kode di log
         return fail("denied")
+    directory_used = bool(s.identity_api_url and s.identity_api_key)
     try:
         # Google verifies mailbox control; the campus directory is authoritative for profile and role.
-        if s.identity_api_url and s.identity_api_key:
+        if directory_used:
             user = await resolve_user(s, client, claims["email"])
         elif s.production:
             return fail("identity_unavailable")
@@ -104,6 +162,13 @@ async def callback(
         return fail("account_inactive")
     except IdentityUnavailable:
         return fail("identity_unavailable")
+
+    # Metadata aman untuk sesi portal: hanya provider dan sumber profil. Jangan tampilkan `sub` IdP.
+    user.update({
+        "identity_provider": "google",
+        "email_verified": claims.get("email_verified") is True,
+        "identity_source": "central_identity_directory" if directory_used else "google_profile_fallback",
+    })
     resp = _redirect(f"{s.base_url}{safe_return_to(return_to)}")
     try:
         _set_session(resp, s, user)

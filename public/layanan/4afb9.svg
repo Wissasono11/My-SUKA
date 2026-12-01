@@ -1,0 +1,23 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="43" height="44" viewBox="0 0 43 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Panah kiri &#194;&#183; Sebelumnya">
+<g id="Chevron kiri" filter="url(#filter0_d_0_333)">
+<path d="M25.5 15L18.5 22L25.5 29" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint0_linear_0_333)"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_333" x="13.5" y="12" width="17" height="24" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2"/>
+<feGaussianBlur stdDeviation="2"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_333"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_333" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_333" x1="22" y1="15" x2="22" y2="29" gradientUnits="userSpaceOnUse">
+<stop stop-color="#1D7849"/>
+<stop offset="1" stop-color="#0F4A2C"/>
+</linearGradient>
+</defs>
+</svg>

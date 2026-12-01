@@ -1,6 +1,7 @@
 import Link from "next/link";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import SiteFooter from "@/components/layout/SiteFooter";
+import SiteHeader from "@/components/layout/SiteHeader";
+import PageContainer from "@/components/ui/PageContainer";
 
 export const metadata = { title: "Halaman tidak ditemukan", robots: { index: false } };
 
@@ -8,11 +9,22 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main id="konten" className="section"><div className="container narrow">
-        <h1 className="section-title">Halaman tidak ditemukan</h1>
-        <p className="section-lead">Alamat yang Anda buka tidak tersedia.</p>
-        <Link className="btn btn-primary" href="/">Kembali ke beranda</Link>
-      </div></main>
+      <main id="konten" className="py-[clamp(56px,7vw,88px)]">
+        <PageContainer narrow>
+          <h1 className="text-[length:var(--ms-text-title)] font-extrabold tracking-[-0.5px] text-ink">
+            Halaman tidak ditemukan
+          </h1>
+          <p className="mt-2 mb-6 text-[length:var(--ms-text-lead)] text-ink-muted">
+            Alamat yang Anda buka tidak tersedia.
+          </p>
+          <Link
+            className="inline-flex min-h-[42px] items-center justify-center rounded-md bg-brand-primary px-[18px] text-[13px] font-bold text-on-primary no-underline transition-colors hover:bg-brand-primary-dark"
+            href="/"
+          >
+            Kembali ke beranda
+          </Link>
+        </PageContainer>
+      </main>
       <SiteFooter />
     </>
   );

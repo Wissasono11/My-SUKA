@@ -4,6 +4,9 @@ export type PrimaryRole = "MAHASISWA" | "DOSEN" | "STAF" | "ADMIN";
 export interface SsoUser {
   id: string; nim_nip: string; email: string; name: string;
   primary_role: PrimaryRole; faculty: string; department: string; picture_url?: string;
+  identity_provider?: "google" | "development" | string;
+  email_verified?: boolean;
+  identity_source?: "central_identity_directory" | "google_profile_fallback" | "development_fixture" | string;
 }
 
 /** Audience token SESI portal. Token serah-terima layanan memakai aud = id layanan dan ditolak di sini. */

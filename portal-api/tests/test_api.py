@@ -1,3 +1,5 @@
+import httpx
+
 from tests.conftest import decode_unverified
 
 
@@ -149,3 +151,61 @@ def test_launch_terassc_berhasil(client, session_cookie):
     r = client.get("/api/sso/launch", params={"app": "terassc"})
     assert r.status_code == 302
     assert r.headers["location"].startswith("https://mysuka.test/terassc/sso-callback?code=")
+
+
+def test_password_login_sets_http_only_portal_session(client, monkeypatch):
+    from app.deps import http_client
+    from app.main import app
+
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
+
+    def handler(request):
+        assert request.url.path == "/internal/v1/identity/authenticate"
+        assert request.headers["authorization"] == "Bearer " + "k" * 64
+        return httpx.Response(200, json={"success": True, "user": {
+            "id": "a5f6d3f0-77f7-4a73-9d9a-1d7bda8e99f0",
+            "nim_nip": "DUMMY-MAH-00001", "email": "dummy@example.test",
+            "name": "Dummy User", "role": "MAHASISWA", "faculty": "SAINTEK",
+            "department": "Informatika", "status": "ACTIVE", "photo_url": None,
+        }})
+
+    mock = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    app.dependency_overrides[http_client] = lambda: mock
+    response = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://mysuka.test"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+    )
+    assert response.status_code == 200 and response.json() == {"success": True}
+    cookie = response.headers["set-cookie"]
+    assert "mysuka_session=" in cookie and "HttpOnly" in cookie and "SameSite=lax" in cookie
+    from app.tokens import decode_session
+    session = decode_session(client.cookies.get("mysuka_session"))
+    assert session["user"]["identity_provider"] == "password"
+    assert session["user"]["identity_source"] == "central_identity_directory"
+
+
+def test_password_login_rejects_cross_origin(client):
+    response = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://attacker.example"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+    )
+    assert response.status_code == 403
+
+
+def test_password_login_invalid_credentials_is_generic(client, monkeypatch):
+    from app.deps import http_client
+    from app.main import app
+
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
+    mock = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(401)))
+    app.dependency_overrides[http_client] = lambda: mock
+    response = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://mysuka.test"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "wrong-password"},
+    )
+    assert response.status_code == 401 and response.json() == {"error": "invalid_credentials"}

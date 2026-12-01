@@ -20,6 +20,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "**/.ua/**",
+      "**/.understand-anything/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

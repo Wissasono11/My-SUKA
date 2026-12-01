@@ -31,3 +31,16 @@ class UserCreate(BaseModel):
 class UserOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     id: UUID; nim_nip: str; email: str; name: str; role: str; faculty: str; department: str; status: str; photo_url: str|None; created_at: datetime; updated_at: datetime
+
+
+class PasswordAuthenticate(BaseModel):
+    identifier: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("identifier")
+    @classmethod
+    def normalize_identifier(cls, value):
+        value = value.strip()
+        if not value or any(c.isspace() for c in value):
+            raise ValueError("identifier tidak valid")
+        return value.lower() if "@" in value else value.upper()

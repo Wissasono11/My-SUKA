@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from .database import SessionLocal, ping
 from .models import User
-from .schemas import UserCreate, UserOut
+from .schemas import PasswordAuthenticate, UserCreate, UserOut
 from .security import require_admin, require_lookup
+from argon2 import PasswordHasher, exceptions as argon2_exceptions
 @asynccontextmanager
 async def lifespan(app):
     ping(); yield
@@ -28,6 +29,28 @@ def resolve_identity(payload: dict, db: Session=Depends(db_session)):
     if u is None: raise HTTPException(404,"user_not_registered")
     if u.status!="ACTIVE": raise HTTPException(403,"user_not_active")
     return {"success":True,"user":UserOut.model_validate(u).model_dump(mode="json")}
+
+_password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
+_dummy_password_hash = _password_hasher.hash("constant-time-dummy-password")
+
+
+@app.post("/internal/v1/identity/authenticate", dependencies=[Depends(require_lookup)])
+def authenticate_identity(payload: PasswordAuthenticate, db: Session = Depends(db_session)):
+    """Verifikasi password lokal; endpoint hanya dapat dijangkau melalui jaringan privat + lookup API key."""
+    user = db.scalar(
+        select(User).where(
+            or_(User.nim_nip == payload.identifier, User.email == payload.identifier)
+        )
+    )
+    stored_hash = user.password_hash if user and user.password_hash else _dummy_password_hash
+    try:
+        password_ok = _password_hasher.verify(stored_hash, payload.password)
+    except (argon2_exceptions.VerificationError, argon2_exceptions.InvalidHashError):
+        password_ok = False
+    if not user or not password_ok or user.status != "ACTIVE" or not user.password_hash:
+        raise HTTPException(401, "invalid_credentials")
+    return {"success": True, "user": UserOut.model_validate(user).model_dump(mode="json")}
+
 @app.get("/internal/v1/users", dependencies=[Depends(require_admin)])
 def list_users(q: str|None=None, role: str|None=None, status: str|None=None, limit: int=Query(50,ge=1,le=200), offset: int=Query(0,ge=0), db: Session=Depends(db_session)):
     stmt=select(User).order_by(User.name).limit(limit).offset(offset)

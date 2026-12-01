@@ -1,7 +1,7 @@
 # My-SUKA Identity Directory — deployment runbook
 
 ## Arsitektur
-Container `identity-api` dan `identity-db` berjalan pada VM yang sama dengan My-SUKA, tetapi terpisah dari portal. PostgreSQL hanya `expose` di jaringan Docker; tidak ada port host. Google OIDC tetap mengautentikasi pengguna, sedangkan database menjadi sumber kebenaran role, NIM/NIP, fakultas, departemen, status, dan foto.
+Container `identity-api` dan `identity-db` berjalan pada VM yang sama dengan My-SUKA, tetapi terpisah dari portal. PostgreSQL hanya `expose` di jaringan Docker; tidak ada port host. Google OIDC dan login password NIM/NIP tersedia sebagai dua metode autentikasi. Identity Directory menjadi sumber kebenaran profil, role, status, serta verifikasi password lokal (hash Argon2id).
 
 ## 1. Provision Ubuntu 24.04
 ```bash
@@ -56,14 +56,14 @@ Dummy tidak dapat login Google karena memakai `example.test`. Jangan jalankan se
 ```bash
 docker compose --env-file .env.development -f infra/docker-compose.yml exec -e ENV=development -e ALLOW_DUMMY_SEED=1 identity-api python -m scripts.seed_users
 ```
-Menghasilkan 100 data idempotent: 70 mahasiswa, 15 dosen, 10 staf, 5 admin. 90 ACTIVE, 7 INACTIVE, 3 SUSPENDED. Semua `is_dummy=true`.
+Menghasilkan 100 data idempotent: 70 mahasiswa, 15 dosen, 10 staf, 5 admin. 90 ACTIVE, 7 INACTIVE, 3 SUSPENDED. Semua `is_dummy=true` dan memiliki hash password Argon2id. Password default development: `MySuka@2026!`; dapat diganti melalui `DUMMY_USER_PASSWORD`. Hanya 90 akun ACTIVE yang dapat login. Jangan gunakan kredensial ini di production.
 Untuk menghapus hanya dummy:
 ```bash
 docker compose --env-file .env.development -f infra/docker-compose.yml exec -e CONFIRM_DELETE_DUMMY=YES identity-api python -m scripts.clear_dummy_users
 ```
 
 ## 6. API dan hak akses
-- `POST /internal/v1/identity/resolve`: lookup email, hanya `IDENTITY_LOOKUP_API_KEY`; hanya mengembalikan pengguna ACTIVE.
+- `POST /internal/v1/identity/resolve`: lookup email, hanya `IDENTITY_LOOKUP_API_KEY`; hanya mengembalikan pengguna ACTIVE.\n- `POST /internal/v1/identity/authenticate`: verifikasi identifier (email/NIM/NIP) dan password, hanya `IDENTITY_LOOKUP_API_KEY`; respons tidak pernah memuat hash password.
 - `GET /internal/v1/users`: daftar dengan pagination/filter, hanya `IDENTITY_ADMIN_API_KEY`.
 - `POST /internal/v1/users`: membuat pengguna, hanya admin key.
 - `PATCH /internal/v1/users/{uuid}`: memperbarui profil/status, hanya admin key.
@@ -95,3 +95,9 @@ Lakukan restore test ke database terpisah secara berkala. Jangan restore ke data
 
 ## Integrasi SSO
 Saat Google OIDC callback berhasil, My-SUKA mengirim email terverifikasi ke Identity API. UUID database menjadi `campus_id` permanen, lalu My-SUKA membentuk opaque HMAC ID yang sudah dipakai sistem. Role tidak lagi ditebak dari domain email. Login gagal tertutup saat API tidak tersedia atau akun tidak terdaftar/tidak aktif. SISKA tetap memperoleh klaim minimal melalui `PRIVACY_SERVICES`.
+
+## Login password (development dan production setelah data kredensial disiapkan)
+
+Login form My-SUKA menerima email/NIM/NIP dan password. Browser mengirim ke Next.js BFF `/api/auth/password`, yang meneruskan permintaan ke Portal API `POST /api/sso/password`. Portal API memeriksa Origin, menerapkan rate limit per IP dan identifier, lalu memanggil Identity Directory melalui jaringan Docker privat. Jika berhasil, Portal API menerbitkan cookie sesi `HttpOnly`; password tidak disimpan di Portal API dan hash tidak pernah dikirim ke browser.
+
+Kolom `password_hash` nullable agar akun kampus yang belum memiliki password lokal tetap dapat menggunakan Google SSO. Pengguna riil perlu diberi kredensial melalui proses administrasi/reset password yang terkontrol; jangan menjalankan seeder dummy pada database production.
