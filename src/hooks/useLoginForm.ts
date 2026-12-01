@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
 export type LoginField = "identifier" | "password";
@@ -9,7 +10,8 @@ const VALIDATORS: Record<LoginField, (value: string) => string | undefined> = {
 };
 
 /** Mengelola state, validasi inline, dan fokus error form login. */
-export function useLoginForm() {
+export function useLoginForm(returnTo = "/dashboard") {
+  const router = useRouter();
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -41,8 +43,19 @@ export function useLoginForm() {
     };
     setErrors(nextErrors);
 
-    if (nextErrors.identifier) identifierRef.current?.focus();
-    else if (nextErrors.password) passwordRef.current?.focus();
+    if (nextErrors.identifier) {
+      identifierRef.current?.focus();
+      return;
+    }
+    if (nextErrors.password) {
+      passwordRef.current?.focus();
+      return;
+    }
+
+    // Akses sementara ke dashboard di mode development untuk debugging UI sebelum endpoint auth terhubung.
+    if (process.env.NODE_ENV !== "production") {
+      router.push(returnTo);
+    }
   }
 
   return {

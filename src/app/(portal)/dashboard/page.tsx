@@ -1,48 +1,38 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import DashboardInfoGrid from "@/components/features/dashboard/DashboardInfoGrid";
-import DashboardWelcome from "@/components/features/dashboard/DashboardWelcome";
+import DashboardServiceExplorer from "@/components/features/dashboard/DashboardServiceExplorer";
 import WidgetSummaryGrid from "@/components/features/dashboard/WidgetSummaryGrid";
 import DashboardNavbar from "@/components/layout/DashboardNavbar";
 import PageContainer from "@/components/ui/PageContainer";
-import SectionHeading from "@/components/ui/SectionHeading";
-import ServiceCard from "@/components/ui/ServiceCard";
-import { SERVICES } from "@/constants/services";
-import { getSessionUser } from "@/lib/sso/session";
+import { getSessionUser, type SsoUser } from "@/lib/sso/session";
+import type { PrimaryRole } from "@/lib/sso/verify";
 
 export const metadata: Metadata = { title: "Beranda Saya", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
+const DEV_DEBUG_USER: SsoUser = {
+  id: "dev-debug",
+  nim_nip: "22106050001",
+  email: "hannah.khairunnisa@student.uin-suka.ac.id",
+  name: "Hannah Khairunnisa F.",
+  primary_role: "MAHASISWA" satisfies PrimaryRole,
+  faculty: "Sains dan Teknologi",
+  department: "Informatika",
+};
+
 export default async function DashboardPage() {
-  const user = await getSessionUser();
+  const sessionUser = await getSessionUser();
+  // Akses sementara tanpa portal-api hanya di mode development untuk debugging UI; produksi tetap mewajibkan sesi.
+  const user = sessionUser ?? (process.env.NODE_ENV !== "production" ? DEV_DEBUG_USER : null);
   if (!user) redirect("/login?returnTo=%2Fdashboard");
 
   return (
     <>
       <DashboardNavbar user={user} />
-      <main id="konten" className="min-h-[calc(100svh-72px)] bg-page pt-[clamp(34px,5vw,62px)] pb-[84px]">
+      <main id="konten" className="min-h-[calc(100svh-106px)] bg-page pt-[clamp(24px,4vw,42px)] pb-[84px]">
         <PageContainer>
-          <DashboardWelcome userName={user.name} />
-
-          <section className="mt-[clamp(48px,6vw,72px)]" aria-labelledby="dashboard-services-title">
-            <SectionHeading
-              id="dashboard-services-title"
-              eyebrow="JELAJAHI EKOSISTEM KAMPUS"
-              title="Layanan My-SUKA"
-              description="Pilih layanan sesuai kebutuhan Anda. Satu akun untuk mengakses seluruh layanan."
-              action={
-                <span className="whitespace-nowrap rounded-pill border border-border bg-surface px-[11px] py-[7px] text-[11px] font-bold text-brand-primary">
-                  {SERVICES.length} layanan tersedia
-                </span>
-              }
-            />
-            <ul className="grid list-none grid-cols-1 gap-[13px] p-0 sm:grid-cols-2 sm:gap-[18px] lg:grid-cols-3">
-              {SERVICES.map((service, index) => (
-                <ServiceCard key={service.id} service={service} index={index} />
-              ))}
-            </ul>
-          </section>
-
+          <DashboardServiceExplorer userName={user.name} />
           <DashboardInfoGrid />
           <WidgetSummaryGrid />
         </PageContainer>

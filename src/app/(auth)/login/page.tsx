@@ -53,7 +53,7 @@ export default async function LoginPage({
         </div>
 
         <div className="flex flex-1 items-center justify-center py-4">
-          <LoginCard errorMessage={getLoginErrorMessage(error)} />
+          <LoginCard errorMessage={getLoginErrorMessage(error)} returnTo={target} />
         </div>
 
         <p className="text-center text-[11px] font-normal text-ink-muted">

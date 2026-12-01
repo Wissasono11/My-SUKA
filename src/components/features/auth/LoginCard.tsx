@@ -6,6 +6,7 @@ import { useLoginForm } from "@/hooks/useLoginForm";
 
 interface LoginCardProps {
   errorMessage?: string;
+  returnTo?: string;
 }
 
 const fieldBoxClass = (hasError?: string) =>
@@ -14,7 +15,7 @@ const fieldBoxClass = (hasError?: string) =>
     : "border-brand-primary-soft focus-within:border-brand-primary"
   }`;
 
-export default function LoginCard({ errorMessage }: LoginCardProps) {
+export default function LoginCard({ errorMessage, returnTo }: LoginCardProps) {
   const id = useId();
   const {
     identifierRef,
@@ -30,7 +31,7 @@ export default function LoginCard({ errorMessage }: LoginCardProps) {
     handleChange,
     handleBlur,
     handleSubmit,
-  } = useLoginForm();
+  } = useLoginForm(returnTo);
 
   const headingId = `${id}-heading`;
   const identifierId = `${id}-identifier`;
