@@ -28,3 +28,5 @@ backups/
 *.dump
 *.sql
 *.sql.gz
+# reports
+reports

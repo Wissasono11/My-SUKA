@@ -1,0 +1,48 @@
+<svg width="138" height="70" viewBox="0 0 138 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_459_15)">
+<path d="M34.7691 25.4934H68.7217C72.8035 25.4934 74.8443 27.5215 74.8443 31.5778V54.256C74.8443 58.3123 72.8035 60.3404 68.7217 60.3404H34.7691C30.6874 60.3404 28.6465 58.3123 28.6465 54.256V31.5778C28.6465 27.5215 30.6874 25.4934 34.7691 25.4934Z" fill="#0F4A2C"/>
+<path d="M34.7691 29.9185H69.8349C74.2877 29.9185 76.5141 32.131 76.5141 36.556V56.4686C76.5141 60.8936 74.2877 63.1061 69.8349 63.1061H34.7691C30.6874 63.1061 28.6465 60.8936 28.6465 56.4686V36.0029C28.6465 31.9466 30.6874 29.9185 34.7691 29.9185Z" fill="url(#paint0_linear_459_15)"/>
+<path d="M63.1557 41.5341H76.5141V52.5966H63.1557C60.5583 52.5966 59.2595 51.306 59.2595 48.7247V45.4059C59.2595 42.8247 60.5583 41.5341 63.1557 41.5341Z" fill="#0F4A2C"/>
+<path d="M66.4952 49.0013C67.5711 49.0013 68.4433 48.1345 68.4433 47.0653C68.4433 45.9961 67.5711 45.1294 66.4952 45.1294C65.4193 45.1294 64.5471 45.9961 64.5471 47.0653C64.5471 48.1345 65.4193 49.0013 66.4952 49.0013Z" fill="#E4F1E8"/>
+<path d="M91.5422 37.6622L109.353 55.3623" stroke-width="8.58586" stroke-linecap="round" stroke="url(#paint1_linear_459_15)"/>
+<path d="M78.7406 42.0872C88.8849 42.0872 97.1084 33.915 97.1084 23.834C97.1084 13.753 88.8849 5.58081 78.7406 5.58081C68.5964 5.58081 60.3728 13.753 60.3728 23.834C60.3728 33.915 68.5964 42.0872 78.7406 42.0872Z" fill="url(#paint2_linear_459_15)" stroke-width="6.0101" stroke="url(#paint3_linear_459_15)"/>
+<path d="M77.0705 19.9621C77.0705 22.1005 75.3261 23.834 73.1743 23.834C71.0225 23.834 69.2781 22.1005 69.2781 19.9621C69.2781 17.8237 71.0225 16.0902 73.1743 16.0902C75.3261 16.0902 77.0705 17.8237 77.0705 19.9621Z" stroke-width="2.57576" stroke="url(#paint4_linear_459_15)"/>
+<path d="M76.5139 22.7278L86.5327 32.6841M81.5233 27.7059L84.3063 24.9403M84.8629 31.0247L87.6459 28.2591" stroke-width="2.57576" stroke-linecap="round" stroke-linejoin="round" stroke="url(#paint5_linear_459_15)"/>
+</g>
+<defs>
+<filter id="filter0_d_459_15" x="24.3536" y="4.81606e-05" width="93.5859" height="69.1161" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="1.71717"/>
+<feGaussianBlur stdDeviation="2.14646"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.15 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_459_15"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_459_15" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_459_15" x1="52.5803" y1="29.9185" x2="52.5803" y2="63.1061" gradientUnits="userSpaceOnUse">
+<stop stop-color="#1D7849"/>
+<stop offset="1" stop-color="#0F4A2C"/>
+</linearGradient>
+<linearGradient id="paint1_linear_459_15" x1="85.7422" y1="53.2325" x2="109.353" y2="42.0709" gradientUnits="userSpaceOnUse">
+<stop stop-color="#0F4A2C"/>
+<stop offset="1" stop-color="#1D7849"/>
+</linearGradient>
+<linearGradient id="paint2_linear_459_15" x1="78.7406" y1="5.58081" x2="78.7406" y2="42.0872" gradientUnits="userSpaceOnUse">
+<stop stop-color="#E4F1E8"/>
+<stop offset="1" stop-color="#FAFCFB"/>
+</linearGradient>
+<linearGradient id="paint3_linear_459_15" x1="55.1416" y1="35.7208" x2="117.51" y2="8.58586" gradientUnits="userSpaceOnUse">
+<stop stop-color="#0F4A2C"/>
+<stop offset="1" stop-color="#249058"/>
+</linearGradient>
+<linearGradient id="paint4_linear_459_15" x1="73.1743" y1="16.0902" x2="73.1743" y2="23.834" gradientUnits="userSpaceOnUse">
+<stop stop-color="#155E38"/>
+<stop offset="1" stop-color="#1F8650"/>
+</linearGradient>
+<linearGradient id="paint5_linear_459_15" x1="82.0799" y1="22.7278" x2="82.0799" y2="32.6841" gradientUnits="userSpaceOnUse">
+<stop stop-color="#155E38"/>
+<stop offset="1" stop-color="#1F8650"/>
+</linearGradient>
+</defs>
+</svg>

@@ -1,29 +1,33 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import ShowcaseCard from "@/components/features/services/ShowcaseCard";
-import ShowcaseControls from "@/components/features/services/ShowcaseControls";
-import { useCarousel } from "@/hooks/useCarousel";
-import { SERVICES } from "@/constants/services";
+import { mod, useCarousel } from "@/hooks/useCarousel";
+import { SERVICES, type Service, type ServiceId } from "@/constants/services";
 
-const featuredServices = SERVICES;
-const initialIndex = Math.max(0, featuredServices.findIndex((service) => service.id === "siska"));
+const SHOWCASE_ORDER: readonly ServiceId[] = ["siska", "archive", "paas", "sukaketemu", "campusfix"];
+const featuredServices: readonly Service[] = SHOWCASE_ORDER.map((id) =>
+  SERVICES.find((service) => service.id === id),
+).filter((service): service is Service => Boolean(service));
+
+const WINDOW_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
 
 const ARROW_BUTTON_CLASS =
-  "absolute top-[36%] z-20 flex size-[44px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 transition-transform hover:scale-105 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus";
+  "absolute top-1/2 z-40 flex h-[44px] w-[43px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 transition-[transform,background-color] hover:scale-105 active:scale-95 focus-visible:outline-3 focus-visible:outline-focus md:top-[136px] md:translate-y-0 md:border md:border-border/80 md:bg-surface/95 md:shadow-elevation-1 md:backdrop-blur-xs md:hover:bg-brand-primary-soft/80";
 
 export default function ServiceShowcase() {
   const count = featuredServices.length;
-  const { activeIndex, move, goTo, handlers } = useCarousel(count, initialIndex);
+  const { activeIndex, trackIndex, dragCards, isDragging, wasDraggedRef, move, goTo, handlers } =
+    useCarousel(count, 0);
   const activeService = featuredServices[activeIndex];
+  const virtualPosition = trackIndex - dragCards;
 
   return (
     <div
-      className="relative mx-auto mt-10 flex h-[390px] w-full max-w-[980px] touch-pan-y cursor-grab items-center justify-center overflow-hidden will-change-[transform,opacity] animate-[heroFadeSlideUp_12s_infinite] motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none active:cursor-grabbing md:mt-[54px] md:h-[417px] md:overflow-visible"
+      className="relative mx-auto mt-8 flex h-[336px] w-full max-w-[360px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:h-[345px] md:max-w-[980px] md:overflow-visible"
       aria-label="Layanan digital MySuka"
       role="region"
       aria-roledescription="carousel"
-      data-node-id="259:583"
-      data-name="Component 2"
       data-active-index={activeIndex}
       data-active-service={activeService?.id}
       tabIndex={0}
@@ -32,31 +36,39 @@ export default function ServiceShowcase() {
       <button
         className={`${ARROW_BUTTON_CLASS} left-0`}
         type="button"
+        data-carousel-arrow="true"
         onClick={() => move(-1)}
-        data-node-id="I259:583;149:671"
+        onPointerDown={(event) => event.stopPropagation()}
         aria-label="Tampilkan layanan sebelumnya"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/layanan/4afb9.svg" alt="" width={43} height={44} className="block h-[44px] w-[43px]" />
+        <ChevronLeft className="pointer-events-none size-5 text-brand-primary-dark" strokeWidth={2.25} aria-hidden="true" />
       </button>
 
-      <ul className="relative size-full" aria-live="polite" aria-atomic="false">
-        {featuredServices.map((service, index) => {
-          let offset = (index - activeIndex + count) % count;
-          if (offset > count / 2) offset -= count;
-          const visible = Math.abs(offset) <= 2;
-          const position =
-            offset === 0 ? "center" : offset < 0 ? `left-${Math.abs(offset)}` : `right-${offset}`;
+      <ul
+        className="relative mx-auto h-full w-[248px] overflow-hidden [--step-1:270px] [--step-2:540px] [--step-3:810px] md:w-full md:overflow-visible md:[--step-1:168px] md:[--step-2:256px] md:[--step-3:335px] lg:[--step-1:190px] lg:[--step-2:333px] lg:[--step-3:420px]"
+        aria-live="polite"
+        aria-atomic="false"
+      >
+        {WINDOW_OFFSETS.map((delta) => {
+          const track = trackIndex + delta;
+          const index = mod(track, count);
+          const service = featuredServices[index];
+          const offset = track - virtualPosition;
+          const isActive = Math.round(offset) === 0;
 
           return (
             <ShowcaseCard
-              key={service.id}
+              key={track}
               service={service}
               index={index}
               count={count}
-              position={position}
-              visible={visible}
-              isActive={offset === 0}
+              offset={offset}
+              isDragging={isDragging}
+              isActive={isActive}
+              onSelect={() => {
+                if (wasDraggedRef.current) return;
+                goTo(index);
+              }}
             />
           );
         })}
@@ -65,15 +77,14 @@ export default function ServiceShowcase() {
       <button
         className={`${ARROW_BUTTON_CLASS} right-0`}
         type="button"
+        data-carousel-arrow="true"
         onClick={() => move(1)}
-        data-node-id="I259:583;149:673"
+        onPointerDown={(event) => event.stopPropagation()}
         aria-label="Tampilkan layanan berikutnya"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/layanan/f1c16.svg" alt="" width={43} height={44} className="block h-[44px] w-[43px]" />
+        <ChevronRight className="pointer-events-none size-5 text-brand-primary-dark" strokeWidth={2.25} aria-hidden="true" />
       </button>
 
-      <ShowcaseControls services={featuredServices} activeIndex={activeIndex} onSelect={goTo} />
       <span className="sr-only">Layanan aktif: {activeService.name}</span>
     </div>
   );

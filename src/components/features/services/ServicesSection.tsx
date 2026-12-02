@@ -6,19 +6,24 @@ export default function ServicesSection() {
     <section
       className="relative isolate overflow-hidden bg-page px-[clamp(20px,4vw,48px)] pt-14 pb-12 md:pt-[63px] md:pb-16"
       aria-labelledby="layanan-title"
-      data-node-id="259:579"
-      data-name="Layanan Section"
     >
-      {/* Pola batik geometris latar belakang sesuai Figma */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" data-node-id="259:580" aria-hidden="true">
+      {/* Pola batik geometris latar belakang */}
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
         <div
-          className="absolute inset-x-[-11px] top-[131px] bottom-0 opacity-20 [mask-image:url('/layanan/4c852.svg')] [mask-position:center_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
-          data-node-id="259:582"
+          className="absolute inset-x-[-11px] top-1/2 h-[clamp(240px,42vw,584px)] -translate-y-1/2 md:top-[131px] md:bottom-0 md:h-auto md:translate-y-0"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/layanan/6ce42.png" alt="" className="block size-full object-cover" />
+          <img
+            src="/assets/images/batik-patterns.webp"
+            alt=""
+            width={1920}
+            height={780}
+            loading="lazy"
+            decoding="async"
+            className="block size-full object-cover object-center"
+          />
+          </div>
         </div>
-      </div>
 
       <SectionHeading
         id="layanan-title"

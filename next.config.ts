@@ -11,12 +11,10 @@ const SECURITY = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
-
+const isDev = process.env.NODE_ENV !== "production";
 const PORTAL_CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${
-    process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""
-  }`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
@@ -81,6 +79,7 @@ const config: NextConfig = {
       { source: "/siska", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "X-Frame-Options", value: "DENY" }, { key: "Referrer-Policy", value: "same-origin" }] },
       // Aset bersama untuk micro-app: cache pendek + SWR, boleh dimuat lintas origin bila diperlukan.
       { source: "/assets/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=300, stale-while-revalidate=86400" }] },
+      { source: "/assets/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       // Navbar berversi (isi tidak pernah berubah per URL) => aman dipakai dengan Subresource Integrity dan di-cache lama.
       { source: "/assets/v/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
