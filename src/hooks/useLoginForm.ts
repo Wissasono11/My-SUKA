@@ -20,7 +20,6 @@ export function useLoginForm(returnTo = "/dashboard") {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
 
   function handleChange(field: LoginField, value: string) {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -67,8 +66,6 @@ export function useLoginForm(returnTo = "/dashboard") {
     setRememberMe,
     showPassword,
     toggleShowPassword: () => setShowPassword((prev) => !prev),
-    forgotOpen,
-    toggleForgotOpen: () => setForgotOpen((prev) => !prev),
     handleChange,
     handleBlur,
     handleSubmit,
