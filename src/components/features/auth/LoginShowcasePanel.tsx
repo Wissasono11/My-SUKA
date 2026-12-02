@@ -21,8 +21,10 @@ export default function LoginShowcasePanel() {
         <img
           src="/assets/images/batik-pattern-login.webp"
           alt=""
-          width={1920}
-          height={2804}
+          width={1280}
+          height={1869}
+          loading="lazy"
+          decoding="async"
           className="block size-full object-cover object-top"
         />
       </div>
@@ -39,6 +41,8 @@ export default function LoginShowcasePanel() {
             alt=""
             width={719}
             height={404}
+            loading="lazy"
+            decoding="async"
             className="block size-full object-cover object-left-top"
           />
           <div

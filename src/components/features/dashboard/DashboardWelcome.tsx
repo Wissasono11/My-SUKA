@@ -34,7 +34,7 @@ export default function DashboardWelcome({
 
         {/* Aksen cahaya kuning bergerak sesuai motion context Figma */}
         <div
-          className="absolute -bottom-[252px] -left-[187px] -z-30 size-[384px] rounded-full bg-[rgba(255,223,152,0.15)] blur-[64px] will-change-transform animate-[heroOrbYellow_2s_ease-in-out_infinite] motion-reduce:animate-none"
+          className="absolute -bottom-[252px] -left-[187px] -z-30 size-[384px] rounded-full bg-[rgba(255,223,152,0.15)] blur-[64px] will-change-transform md:animate-[heroOrbYellow_2s_ease-in-out_infinite] motion-reduce:animate-none"
         />
 
         {/* Lapisan pola batik hero dashboard */}
@@ -57,6 +57,8 @@ export default function DashboardWelcome({
             alt=""
             width={1920}
             height={1052}
+            loading="lazy"
+            decoding="async"
             className="block size-full object-cover object-right-bottom"
           />
         </div>

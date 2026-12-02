@@ -54,8 +54,8 @@ export default function SiteFooter() {
         <img
           src="/assets/images/background-batik-footer.webp"
           alt=""
-          width={1920}
-          height={475}
+          width={1280}
+          height={317}
           loading="lazy"
           decoding="async"
           className="block size-full object-cover object-bottom"

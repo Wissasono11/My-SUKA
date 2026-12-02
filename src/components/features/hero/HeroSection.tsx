@@ -11,27 +11,19 @@ export default function HeroSection() {
       className="relative isolate flex min-h-[460px] items-center justify-center overflow-hidden bg-brand-primary-dark px-3 pt-4 pb-6 text-on-primary sm:min-h-[520px] sm:px-4 sm:pt-6 sm:pb-8 md:min-h-[716px] md:px-[clamp(20px,5.2vw,75px)] md:pt-[73px] md:pb-[75px]"
       aria-labelledby="hero-title"
     >
-      {/* Lapisan gradien dasar & pola logo UIN */}
+      {/* Lapisan gradien dasar */}
       <div
         className="absolute inset-0 -z-40 bg-[linear-gradient(145.43deg,var(--ms-color-primary-dark)_6.46%,var(--ms-color-primary)_50.4%,var(--ms-color-primary-dark)_93.51%)]"
         aria-hidden="true"
       />
-      <div className="pointer-events-none absolute inset-0 -z-30 overflow-hidden" aria-hidden="true">
-        <div
-          className="absolute -inset-x-[120px] -top-3 -bottom-[54px] opacity-10 [mask-image:linear-gradient(160deg,white_0%,transparent_44%,white_98%)]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/images/6ce42.png" alt="" className="block size-full object-cover" />
-        </div>
-      </div>
 
       {/* Aksen cahaya ambien bergerak */}
       <div
-        className="pointer-events-none absolute -top-[3px] -right-[31px] -z-20 size-[240px] rounded-full bg-[rgba(255,223,152,0.2)] blur-[64px] will-change-transform animate-[heroOrbYellow_12s_ease-in-out_infinite] motion-reduce:animate-none md:size-[384px]"
+        className="pointer-events-none absolute -top-[3px] -right-[31px] -z-20 size-[240px] rounded-full bg-[rgba(255,223,152,0.2)] blur-[64px] will-change-transform md:size-[384px] md:animate-[heroOrbYellow_12s_ease-in-out_infinite] motion-reduce:animate-none"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute bottom-[2px] left-0 -z-20 size-[200px] rounded-full bg-[rgba(143,214,166,0.2)] blur-[64px] will-change-transform animate-[heroOrbGreen_12s_ease-in-out_infinite] motion-reduce:animate-none md:size-[320px]"
+        className="pointer-events-none absolute bottom-[2px] left-0 -z-20 size-[200px] rounded-full bg-[rgba(143,214,166,0.2)] blur-[64px] will-change-transform md:size-[320px] md:animate-[heroOrbGreen_12s_ease-in-out_infinite] motion-reduce:animate-none"
         aria-hidden="true"
       />
 

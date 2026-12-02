@@ -13,6 +13,7 @@ export default function HeroBuildings() {
           alt=""
           width={657}
           height={386}
+          decoding="async"
           className="block size-full object-cover"
         />
       </div>
@@ -26,6 +27,7 @@ export default function HeroBuildings() {
             alt=""
             width={657}
             height={386}
+            decoding="async"
             className="block size-full object-cover"
           />
         </div>

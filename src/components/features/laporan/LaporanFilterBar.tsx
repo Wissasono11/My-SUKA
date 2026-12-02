@@ -33,7 +33,7 @@ export default function LaporanFilterBar({
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -bottom-[110px] -left-[160px] -z-30 size-[340px] rounded-full bg-[rgba(255,223,152,0.15)] blur-[64px] will-change-transform animate-[heroOrbYellow_2s_ease-in-out_infinite] motion-reduce:animate-none"
+          className="pointer-events-none absolute -bottom-[110px] -left-[160px] -z-30 size-[340px] rounded-full bg-[rgba(255,223,152,0.15)] blur-[64px] will-change-transform md:animate-[heroOrbYellow_2s_ease-in-out_infinite] motion-reduce:animate-none"
           aria-hidden="true"
         />
         <div className="pointer-events-none absolute inset-0 -z-20 overflow-hidden" aria-hidden="true">

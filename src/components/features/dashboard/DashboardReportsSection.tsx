@@ -45,6 +45,8 @@ export default function DashboardReportsSection() {
                     <img
                       src={report.image}
                       alt={report.title}
+                      loading="lazy"
+                      decoding="async"
                       className="block size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   </div>
