@@ -33,7 +33,6 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const passwordId = `${id}-password`;
   const toggleWarningId = `${id}-toggle-warn`;
   const rememberId = `${id}-remember`;
-  const forgotHelpId = `${id}-forgot-help`;
 
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -44,11 +43,8 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [dirty, setDirty] = useState({ identifier: false, password: false });
-  const [forgotOpen, setForgotOpen] = useState(false);
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  const ssoHref = `/api/sso/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   function handleIdentifierChange(value: string) {
     setIdentifier(value);
@@ -208,8 +204,8 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
           }
         />
 
-        {/* Ingat saya & Lupa kata sandi */}
-        <div className="flex items-center justify-between pt-1">
+        {/* Ingat saya */}
+        <div className="pt-1">
           <label htmlFor={rememberId} className="group inline-flex cursor-pointer items-center gap-2 select-none">
             <input
               id={rememberId}
@@ -227,27 +223,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
             </span>
             <span className="text-[13px] font-normal text-ink-muted">Ingat saya</span>
           </label>
-
-          <button
-            type="button"
-            aria-expanded={forgotOpen}
-            aria-controls={forgotHelpId}
-            onClick={() => setForgotOpen((prev) => !prev)}
-            className="cursor-pointer rounded-sm text-[13px] font-semibold text-ink transition-colors hover:text-brand-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-          >
-            Lupa kata sandi?
-          </button>
         </div>
-
-        {forgotOpen && (
-          <p
-            id={forgotHelpId}
-            role="status"
-            className="rounded-md border border-border bg-surface px-3.5 py-2.5 text-left text-xs leading-relaxed text-ink-muted"
-          >
-            Pemulihan kata sandi akun kampus dikelola oleh PTIPD UIN Sunan Kalijaga atau melalui pemulihan akun Google UIN Anda.
-          </p>
-        )}
 
         {/* Tombol Masuk Utama */}
         <div className="pt-2">
@@ -267,14 +243,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
             aria-live="polite"
             className="rounded-md border border-danger/25 bg-danger/5 px-3.5 py-3 text-left text-xs leading-relaxed text-danger"
           >
-            {serverError}{" "}
-            <a
-              href={ssoHref}
-              className="font-semibold text-brand-primary underline underline-offset-2 hover:text-brand-primary-dark"
-            >
-              Atau masuk melalui SSO Google UIN
-            </a>
-            .
+            {serverError}
           </div>
         )}
       </form>
