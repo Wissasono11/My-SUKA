@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import DashboardWelcome from "@/components/features/dashboard/DashboardWelcome";
-import SectionHeading from "@/components/ui/SectionHeading";
 import ServiceCard from "@/components/ui/ServiceCard";
 import { SERVICES } from "@/constants/services";
 
@@ -24,27 +23,27 @@ export default function DashboardServiceExplorer({ userName }: { userName: strin
         onSearchChange={setSearchQuery}
       />
 
-      <section className="mt-[clamp(48px,6vw,72px)]" aria-labelledby="dashboard-services-title">
-        <SectionHeading
-          id="dashboard-services-title"
-          eyebrow="JELAJAHI EKOSISTEM KAMPUS"
-          title="Layanan My-SUKA"
-          description="Pilih layanan sesuai kebutuhan Anda. Satu akun untuk mengakses seluruh layanan."
-          action={
-            <span className="whitespace-nowrap rounded-pill border border-border bg-surface px-[11px] py-[7px] text-[11px] font-bold text-brand-primary">
-              {filteredServices.length} layanan tersedia
-            </span>
-          }
-        />
+      <section className="mt-13 sm:mt-[clamp(40px,5vw,56px)]" aria-labelledby="dashboard-services-title">
+        <div className="mb-7 hidden flex-col gap-[10px] sm:mb-8 sm:flex">
+          <h2
+            id="dashboard-services-title"
+            className="text-[24px] font-bold leading-normal text-brand-primary sm:text-[30px]"
+          >
+            Layanan MySuka
+          </h2>
+          <p className="text-sm font-normal leading-normal text-ink-muted sm:text-[18px]">
+            Pilih layanan sesuai kebutuhan Anda. Satu akun untuk mengakses semua layanan
+          </p>
+        </div>
 
         {filteredServices.length > 0 ? (
-          <ul className="grid list-none grid-cols-1 gap-[13px] p-0 sm:grid-cols-2 sm:gap-[18px] lg:grid-cols-3">
-            {filteredServices.map((service, index) => (
-              <ServiceCard key={service.id} service={service} index={index} />
+          <ul className="grid list-none grid-cols-3 justify-items-center gap-x-5 gap-y-6 p-0 sm:grid-cols-2 sm:justify-items-stretch sm:gap-x-[25px] sm:gap-y-[32px] lg:grid-cols-3">
+            {filteredServices.map((service) => (
+              <ServiceCard key={service.id} service={service} />
             ))}
           </ul>
         ) : (
-          <div className="rounded-[15px] border border-border bg-surface p-8 text-center">
+          <div className="rounded-[10px] bg-surface p-8 text-center shadow-[0_4px_5px_rgba(0,0,0,0.1)]">
             <p className="text-sm font-medium text-ink">
               Tidak ada layanan yang cocok dengan &ldquo;{searchQuery.trim()}&rdquo;.
             </p>
