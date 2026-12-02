@@ -1,3 +1,13 @@
+import sukaketemuSvg from "@/assets/svg/sukaketemu.svg";
+import sukaketemuActiveSvg from "@/assets/svg/sukaketemu-active.svg";
+import campusfixSvg from "@/assets/svg/campusfix.svg";
+import campusfixActiveSvg from "@/assets/svg/campusfix-active.svg";
+import siskaSvg from "@/assets/svg/siska.svg";
+import siskaActiveSvg from "@/assets/svg/siska-active.svg";
+import archiveSvg from "@/assets/svg/archieve.svg";
+import archiveActiveSvg from "@/assets/svg/archieve-active.svg";
+import paasSvg from "@/assets/svg/paas.svg";
+import paasActiveSvg from "@/assets/svg/paas-active.svg";
 import ServiceIcon from "@/components/ui/ServiceIcon";
 import type { ServiceId } from "@/constants/services";
 
@@ -14,24 +24,24 @@ interface SvgSpec {
 
 const SERVICE_SVG_MAP: Partial<Record<ServiceId, { inactive: SvgSpec; active: SvgSpec }>> = {
   sukaketemu: {
-    inactive: { src: "/assets/svg/sukaketemu.svg", width: 138, height: 70 },
-    active: { src: "/assets/svg/sukaketemu-active.svg", width: 192, height: 100 },
+    inactive: { src: sukaketemuSvg.src, width: 138, height: 70 },
+    active: { src: sukaketemuActiveSvg.src, width: 192, height: 100 },
   },
   campusfix: {
-    inactive: { src: "/assets/svg/campusfix.svg", width: 158, height: 78 },
-    active: { src: "/assets/svg/campusfix-active.svg", width: 192, height: 107 },
+    inactive: { src: campusfixSvg.src, width: 158, height: 78 },
+    active: { src: campusfixActiveSvg.src, width: 192, height: 107 },
   },
   siska: {
-    inactive: { src: "/assets/svg/siska.svg", width: 158, height: 79 },
-    active: { src: "/assets/svg/siska-active.svg", width: 192, height: 100 },
+    inactive: { src: siskaSvg.src, width: 158, height: 79 },
+    active: { src: siskaActiveSvg.src, width: 192, height: 100 },
   },
   archive: {
-    inactive: { src: "/assets/svg/archieve.svg", width: 84, height: 65 },
-    active: { src: "/assets/svg/archieve-active.svg", width: 192, height: 100 },
+    inactive: { src: archiveSvg.src, width: 84, height: 65 },
+    active: { src: archiveActiveSvg.src, width: 192, height: 100 },
   },
   paas: {
-    inactive: { src: "/assets/svg/paas.svg", width: 138, height: 60 },
-    active: { src: "/assets/svg/paas-active.svg", width: 138, height: 60 },
+    inactive: { src: paasSvg.src, width: 138, height: 60 },
+    active: { src: paasActiveSvg.src, width: 138, height: 60 },
   },
 };
 

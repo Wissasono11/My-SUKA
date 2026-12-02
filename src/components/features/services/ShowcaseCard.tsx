@@ -118,7 +118,7 @@ export default function ShowcaseCard({
           <div className="absolute inset-0 rounded-[inherit] bg-[linear-gradient(150.86deg,var(--ms-color-primary-dark)_20.43%,#197041_119.77%)]" />
           <div className="absolute inset-x-[-12px] top-[196px] h-[142px] opacity-15 [mask-image:linear-gradient(25deg,white_0%,transparent_100%)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/images/835df.png" alt="" className="block size-full object-cover" />
+            <img src="/assets/images/835df.webp" alt="" loading="lazy" decoding="async" className="block size-full object-cover" />
           </div>
           <div className="absolute -top-[55px] -right-5 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />
           <div className="absolute top-[215px] -left-32 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />

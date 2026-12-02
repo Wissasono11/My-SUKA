@@ -1,4 +1,5 @@
 import { Mail, MapPin, Phone, Printer } from "lucide-react";
+import mysukaSvgLogin from "@/assets/svg/mysuka-login.svg";
 
 const SOCIAL_LINKS = [
   {
@@ -51,10 +52,12 @@ export default function SiteFooter() {
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/images/background-batik-footer.png"
+          src="/assets/images/background-batik-footer.webp"
           alt=""
-          width={5760}
-          height={1424}
+          width={1920}
+          height={475}
+          loading="lazy"
+          decoding="async"
           className="block size-full object-cover object-bottom"
         />
       </div>
@@ -68,11 +71,11 @@ export default function SiteFooter() {
               <div className="relative size-[30px] shrink-0" aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/assets/svg/mysuka.svg"
+                  src={mysukaSvgLogin.src}
                   alt=""
                   width={39}
                   height={39}
-                  className="pointer-events-none absolute -top-[0.5px] -left-[4.5px] block size-[39px] max-w-none"
+                  className="pointer-events-none absolute -top-[0.5px] -left-[4.5px] block size-[30px] max-w-none brightness-0 invert"
                 />
               </div>
               <span className="text-[14px] font-bold leading-normal text-surface">

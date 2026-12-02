@@ -1,3 +1,4 @@
+import mysukaSvg from "@/assets/svg/mysuka.svg";
 import PortalMockup from "@/components/features/home/PortalMockup";
 
 const BENEFITS = [
@@ -16,7 +17,7 @@ function MockupBrandBadge() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/svg/mysuka.svg"
+          src={mysukaSvg.src}
           alt=""
           width={39}
           height={39}

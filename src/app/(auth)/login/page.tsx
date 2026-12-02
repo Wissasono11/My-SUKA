@@ -6,6 +6,7 @@ import LoginShowcasePanel from "@/components/features/auth/LoginShowcasePanel";
 import { getLoginErrorMessage } from "@/utils/login-errors";
 import { safeReturnTo } from "@/utils/return-to";
 import { getSessionUser } from "@/lib/sso/session";
+import mysukaSvgLogin from "@/assets/svg/mysuka-login.svg";
 
 export const metadata: Metadata = {
   title: "Masuk",
@@ -37,11 +38,11 @@ export default async function LoginPage({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/assets/svg/mysuka-login.svg"
+              src={mysukaSvgLogin.src}
               alt=""
-              width={31}
-              height={36}
-              className="block h-[36px] w-[31px] shrink-0"
+              width={30}
+              height={30}
+              className="block h-[30px] w-[30px] shrink-0"
               aria-hidden="true"
             />
             <span

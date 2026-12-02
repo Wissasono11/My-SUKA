@@ -1,3 +1,5 @@
+import mysukaSvg from "@/assets/svg/mysuka.svg";
+
 export default function HeroBrandBadge() {
   return (
     <div
@@ -9,7 +11,7 @@ export default function HeroBrandBadge() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/svg/mysuka.svg"
+          src={mysukaSvg.src}
           alt=""
           width={39}
           height={39}

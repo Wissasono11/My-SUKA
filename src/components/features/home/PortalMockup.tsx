@@ -5,10 +5,12 @@ export default function PortalMockup() {
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/assets/images/mockup-section.png"
+        src="/assets/images/mockup-section.webp"
         alt="Pratinjau portal MySuka pada layar desktop iMac 24 inci dan ponsel"
-        width={2772}
-        height={2224}
+        width={1920}
+        height={1540}
+        loading="lazy"
+        decoding="async"
         className="pointer-events-none block size-full object-contain"
       />
     </div>

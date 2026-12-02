@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { User } from "lucide-react";
+import mysukaLoginSvg from "@/assets/svg/mysuka-login.svg";
 import PageContainer from "@/components/ui/PageContainer";
 import type { SsoUser } from "@/lib/sso/session";
 import type { PrimaryRole } from "@/lib/sso/verify";
@@ -28,11 +28,11 @@ export default function DashboardNavbar({ user }: DashboardNavbarProps) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/svg/mysuka-login.svg"
+            src={mysukaLoginSvg.src}
             alt=""
-            width={31}
-            height={36}
-            className="block h-[30px] w-[26px] shrink-0 sm:h-[36px] sm:w-[31px]"
+            width={30}
+            height={30}
+            className="block h-[30px] w-[30px] shrink-0 sm:h-[36px] sm:w-[31px]"
             aria-hidden="true"
           />
           <span className="bg-gradient-to-b from-[#1d7849] from-[26.92%] to-brand-primary-dark to-[146.15%] bg-clip-text text-[18px] font-semibold leading-normal text-transparent forced-colors:bg-none forced-colors:text-[CanvasText]">
@@ -56,14 +56,17 @@ export default function DashboardNavbar({ user }: DashboardNavbarProps) {
               />
             ) : (
               <span
-                className="grid size-[34px] shrink-0 place-items-center rounded-full bg-brand-primary text-surface"
+                className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-surface"
                 aria-hidden="true"
               >
-                <User className="size-[18px] fill-current" strokeWidth={1.8} />
+                <svg viewBox="2 2 20 20" className="size-full" fill="currentColor" aria-hidden="true">
+                  <circle cx="12" cy="9.5" r="3.5" />
+                  <path d="M12 20c-2.03 0-4.43-.82-6.14-2.88a9.947 9.947 0 0 1 12.28 0C16.43 19.18 14.03 20 12 20Z" />
+                </svg>
               </span>
             )}
 
-            <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+            <span className="hidden min-w-0 flex-col items-start text-left leading-tight sm:flex">
               <span className="max-w-[150px] truncate text-sm font-medium text-brand-primary-dark sm:max-w-[200px] sm:text-base">
                 {user.name}
               </span>

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import "./globals.css";
+import "@/styles/globals.css";
 
 const jakarta = localFont({
-  src: "./fonts/PlusJakartaSans-latin.woff2",
+  src: "../assets/fonts/PlusJakartaSans-latin.woff2",
   weight: "200 800",
   display: "swap",
   variable: "--font-jakarta",

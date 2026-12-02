@@ -19,10 +19,10 @@ export default function LoginShowcasePanel() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/images/batik-pattern-login.png"
+          src="/assets/images/batik-pattern-login.webp"
           alt=""
-          width={2692}
-          height={3932}
+          width={1920}
+          height={2804}
           className="block size-full object-cover object-top"
         />
       </div>
@@ -35,14 +35,14 @@ export default function LoginShowcasePanel() {
         <div className="relative h-full w-[106.84%]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/images/dc57c.png"
+            src="/assets/images/dc57c.webp"
             alt=""
             width={719}
             height={404}
             className="block size-full object-cover object-left-top"
           />
           <div
-            className="absolute inset-0 bg-[#0b3520] mix-blend-color [mask-image:url('/assets/images/dc57c.png')] [mask-position:left_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
+            className="absolute inset-0 bg-[#0b3520] mix-blend-color [mask-image:url('/assets/images/dc57c.webp')] [mask-position:left_top] [mask-repeat:no-repeat] [mask-size:100%_100%]"
           />
         </div>
       </div>

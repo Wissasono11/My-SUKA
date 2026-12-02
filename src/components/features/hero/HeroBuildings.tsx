@@ -9,7 +9,7 @@ export default function HeroBuildings() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/assets/images/75ab0.png"
+          src="/assets/images/75ab0.webp"
           alt=""
           width={657}
           height={386}
@@ -22,7 +22,7 @@ export default function HeroBuildings() {
         <div className="size-full -scale-y-100 rotate-180">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/images/75ab0.png"
+            src="/assets/images/75ab0.webp"
             alt=""
             width={657}
             height={386}

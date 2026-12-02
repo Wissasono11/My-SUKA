@@ -14,10 +14,12 @@ export default function ServicesSection() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/images/batik-patterns.png"
+            src="/assets/images/batik-patterns.webp"
             alt=""
-            width={5752}
-            height={2336}
+            width={1920}
+            height={780}
+            loading="lazy"
+            decoding="async"
             className="block size-full object-cover object-center"
           />
           </div>
