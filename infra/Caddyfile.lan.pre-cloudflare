@@ -1,0 +1,48 @@
+
+{
+    admin off
+}
+
+mysuka.home.arpa {
+    tls internal
+
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=86400"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
+    # Next.js API routes: login dan autentikasi frontend
+    @nextauth path /api/auth/*
+    handle @nextauth {
+        reverse_proxy portal-web:3000
+    }
+
+    # Dokumentasi API tidak dipublikasikan.
+    @apidocs path /api/docs /api/docs/* /api/redoc /api/redoc/* /api/openapi.json
+    handle @apidocs {
+        respond "Not Found" 404
+    }
+
+    # Healthcheck hanya untuk jaringan internal.
+    @healthz path /healthz
+    handle @healthz {
+        respond "Not Found" 404
+    }
+
+    # Portal API dan JWKS.
+    @api path /api/* /.well-known/jwks.json
+    handle @api {
+        reverse_proxy portal-api:8000
+    }
+
+    # Seluruh halaman lainnya diarahkan ke Next.js.
+    handle {
+        reverse_proxy portal-web:3000
+    }
+}

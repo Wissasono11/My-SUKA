@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.env
 .env*
 !.env.example
 *.tsbuildinfo
@@ -21,3 +22,9 @@ public/assets/superapp-navbar.manifest.json
 # Understand-Anything knowledge graph artifacts
 .ua/
 .understand-anything/
+
+# Database backups
+backups/
+*.dump
+*.sql
+*.sql.gz

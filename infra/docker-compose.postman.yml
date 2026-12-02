@@ -1,0 +1,4 @@
+services:
+  identity-api:
+    ports:
+      - "127.0.0.1:18100:8100"
