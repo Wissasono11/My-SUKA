@@ -93,7 +93,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
     setSubmitting(true);
     setServerError("");
     try {
-      const response = await fetch("/api/auth/password", {
+      const response = await fetch("/api/sso/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -104,6 +104,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
       if (!response.ok) {
         const messages: Record<string, string> = {
           invalid_credentials: "NIM/NIP, email, atau kata sandi tidak sesuai, atau akun tidak aktif.",
+          access_denied: "Akun kampus Anda tidak aktif atau ditangguhkan. Hubungi administrator.",
           rate_limited: "Terlalu banyak percobaan login. Silakan coba kembali beberapa saat lagi.",
           identity_unavailable: "Layanan autentikasi sementara tidak tersedia. Silakan coba lagi.",
           unavailable: "Sesi tidak dapat dibuat saat ini. Silakan coba lagi.",

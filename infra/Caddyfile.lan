@@ -1,24 +1,50 @@
-
 {
     admin off
+}
+
+(service_lan) {
+    handle {args[1]} {
+        reverse_proxy {args[0]} {
+            header_up Host {upstream_hostport}
+            header_up X-Forwarded-For {remote_host}
+            header_up -X-Real-IP
+            header_up -Forwarded
+            header_up Cookie "(?:^|;\s*)(?:__Host-)?mysuka_(?:session|oidc)=[^;]*" ""
+            header_down -Server
+            header_down -X-Powered-By
+        }
+    }
 }
 
 http://mysuka.web.id {
     encode zstd gzip
 
+    log {
+        output stdout
+        format filter {
+            wrap json
+            request>headers>Cookie delete
+            request>headers>Authorization delete
+            resp_headers>Set-Cookie delete
+            request>uri query {
+                replace code REDACTED
+                replace token REDACTED
+                replace state REDACTED
+                replace logout_token REDACTED
+                replace code_challenge REDACTED
+            }
+            request>remote_ip ip_mask 24 56
+            request>client_ip ip_mask 24 56
+        }
+    }
+
     header {
         Strict-Transport-Security "max-age=86400"
         X-Content-Type-Options "nosniff"
-        X-Frame-Options "SAMEORIGIN"
+        X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
-    }
-
-    # Next.js API routes: login dan autentikasi frontend
-    @nextauth path /api/auth/*
-    handle @nextauth {
-        reverse_proxy portal-web:3000
     }
 
     # Dokumentasi API tidak dipublikasikan
@@ -36,8 +62,19 @@ http://mysuka.web.id {
     # Portal API dan JWKS
     @api path /api/* /.well-known/jwks.json
     handle @api {
-        reverse_proxy portal-api:8000
+        reverse_proxy portal-api:8000 {
+            header_up X-Forwarded-For {remote_host}
+            header_up -X-Real-IP
+            header_up -Forwarded
+        }
     }
+
+    import service_lan {$SISKA_ORIGIN} /siska*
+    import service_lan {$SUKAKETEMU_ORIGIN} /sukaketemu*
+    import service_lan {$CAMPUSFIX_ORIGIN} /campusfix*
+    import service_lan {$ARCHIVE_ORIGIN} /archive*
+    import service_lan {$PAAS_ORIGIN} /paas*
+    import service_lan {$TERASSC_ORIGIN} /terassc*
 
     # Seluruh halaman lainnya diarahkan ke Next.js
     handle {

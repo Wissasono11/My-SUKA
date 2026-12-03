@@ -1,6 +1,6 @@
 import httpx
 
-from tests.conftest import decode_unverified
+from tests.conftest import launch_with_pkce, pkce_pair
 
 
 def test_healthz_dan_jwks_publik(client):
@@ -54,53 +54,104 @@ def test_callback_tanpa_cookie_atau_state_salah_ditolak(client):
     assert client.get("/api/sso/callback", params={"code": "c", "state": "b"}).headers["location"].endswith("error=state")
 
 
-def test_launch_tanpa_sesi_ke_login(client):
-    r = client.get("/api/sso/launch", params={"app": "sukaketemu"})
-    assert r.status_code == 307 and "/login?returnTo=%2Fapi%2Fsso%2Flaunch%3Fapp%3Dsukaketemu" in r.headers["location"]
+def test_launch_tanpa_sesi_ke_login_mempertahankan_parameter_pkce(client):
+    r0 = client.get("/api/sso/launch", params={"app": "sukaketemu"})
+    assert r0.status_code == 307 and "/login?returnTo=%2Fapi%2Fsso%2Flaunch%3Fapp%3Dsukaketemu" in r0.headers["location"]
+
+    _, challenge = pkce_pair()
+    r1 = client.get("/api/sso/launch", params={
+        "app": "campusfix",
+        "state": "state-12345678901234",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "redirect_uri": "https://mysuka.test/campusfix/sso-callback",
+    })
+    assert r1.status_code == 307
+    loc = r1.headers["location"]
+    assert "state-12345678901234" in loc and challenge in loc and "redirect_uri" in loc
 
 
-def test_launch_layanan_tak_dikenal_404(client, session_cookie):
+def test_launch_portal_first_tanpa_state_mengarah_ke_sso_start(client, session_cookie):
     client.cookies.update(session_cookie)
-    assert client.get("/api/sso/launch", params={"app": "nope"}).status_code == 404
+    r = client.get("/api/sso/launch", params={"app": "campusfix"})
+    assert r.status_code == 302 and r.headers["location"] == "https://mysuka.test/campusfix/sso-start"
 
 
-def test_launch_mengirim_kode_sekali_pakai_bukan_jwt(client, session_cookie):
+def test_launch_layanan_tak_dikenal_atau_nonaktif_404(client, session_cookie, monkeypatch):
     client.cookies.update(session_cookie)
-    r = client.get("/api/sso/launch", params={"app": "sukaketemu"})
-    assert r.status_code == 302 and r.headers["referrer-policy"] == "no-referrer" and r.headers["cache-control"] == "no-store"
+    r = client.get("/api/sso/launch", params={"app": "nope"})
+    assert r.status_code == 404 and r.json()["error"] == "unknown_service" and "error_description" in r.json()
+    monkeypatch.setenv("SSO_SERVICE_ENABLED_TERASSC", "0")
+    assert client.get("/api/sso/launch", params={"app": "terassc"}).status_code == 404
+
+
+def test_launch_mengirim_kode_dan_state_bukan_jwt(client, session_cookie):
+    code, _, state, cb, r = launch_with_pkce(client, session_cookie, "sukaketemu")
+    assert r.headers["referrer-policy"] == "no-referrer" and r.headers["cache-control"] == "no-store"
     loc = r.headers["location"]
-    assert loc.startswith("https://mysuka.test/sukaketemu/sso-callback?code=") and "token=" not in loc
+    assert cb == "https://mysuka.test/sukaketemu/sso-callback"
+    assert f"code={code}" in loc and f"state={state}" in loc and "token=" not in loc
     assert "eyJ" not in loc, "JWT tidak boleh ada di URL"
 
 
-def test_launch_legacy_token_hanya_bila_diaktifkan(client, session_cookie, monkeypatch):
-    monkeypatch.setenv("SSO_LEGACY_TOKEN_HANDOFF", "1")
+def test_launch_redirect_uri_tidak_cocok_ditolak_400(client, session_cookie):
     client.cookies.update(session_cookie)
-    r = client.get("/api/sso/launch", params={"app": "sukaketemu"})
-    loc = r.headers["location"]
-    assert loc.startswith("https://mysuka.test/sukaketemu/sso-callback?token=")
-    payload, _ = decode_unverified(loc.split("token=")[1])
-    assert payload["exp"] - payload["iat"] == 60 and len(payload["jti"]) == 32
-    assert payload["aud"] == "sukaketemu" and payload["typ"] == "handoff"
+    _, challenge = pkce_pair()
+    r = client.get("/api/sso/launch", params={
+        "app": "sukaketemu",
+        "state": "state-12345678901234",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "redirect_uri": "https://evil.example/cb",
+    })
+    assert r.status_code == 400 and r.json()["error"] == "invalid_request" and "error_description" in r.json()
 
 
-def test_launch_tanpa_rahasia_client_ditolak_fail_closed(client, session_cookie, monkeypatch):
+def test_launch_tanpa_rahasia_client_ditolak_500(client, session_cookie, monkeypatch):
     monkeypatch.delenv("SSO_CLIENT_SECRET_SUKAKETEMU")
     client.cookies.update(session_cookie)
-    assert client.get("/api/sso/launch", params={"app": "sukaketemu"}).status_code == 503
+    _, challenge = pkce_pair()
+    r = client.get("/api/sso/launch", params={
+        "app": "sukaketemu",
+        "state": "state-12345678901234",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    })
+    assert r.status_code == 500 and r.json()["error"] == "server_error"
 
 
 def test_launch_memakai_origin_publik_terpisah(client, session_cookie, monkeypatch):
     monkeypatch.setenv("SISKA_PUBLIC_ORIGIN", "https://siska.mysuka.test")
-    client.cookies.update(session_cookie)
-    loc = client.get("/api/sso/launch", params={"app": "siska"}).headers["location"]
-    assert loc.startswith("https://siska.mysuka.test/siska/sso-callback?code=")
+    _, _, _, cb, r = launch_with_pkce(client, session_cookie, "siska")
+    assert cb == "https://siska.mysuka.test/siska/sso-callback"
+    assert "state=" in r.headers["location"]
 
 
 def test_launch_dibatasi_30_per_menit_per_pengguna(client, session_cookie):
     client.cookies.update(session_cookie)
-    codes = [client.get("/api/sso/launch", params={"app": "paas"}).status_code for _ in range(32)]
+    _, challenge = pkce_pair()
+    params = {"app": "paas", "state": "state-12345678901234", "code_challenge": challenge, "code_challenge_method": "S256"}
+    codes = [client.get("/api/sso/launch", params=params).status_code for _ in range(32)]
     assert codes[:30] == [302] * 30 and codes[30:] == [429, 429]
+
+
+def test_launch_menolak_akun_nonaktif_secara_realtime_dan_mencabut_sesi(client, session_cookie, monkeypatch):
+    from app.deps import http_client
+    from app.main import app
+
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
+    mock = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"detail": "user_not_active"})))
+    app.dependency_overrides[http_client] = lambda: mock
+    client.cookies.update(session_cookie)
+    _, challenge = pkce_pair()
+    r = client.get(
+        "/api/sso/launch",
+        headers={"accept": "application/json"},
+        params={"app": "campusfix", "state": "state-12345678901234", "code_challenge": challenge, "code_challenge_method": "S256"},
+    )
+    assert r.status_code == 403 and r.json()["error"] == "access_denied"
+    assert client.get("/api/sso/session").status_code == 401
 
 
 def test_logout_hanya_post_dengan_origin_sah(client):
@@ -121,7 +172,7 @@ def test_widget_summary_agregasi_siska_dikecualikan(client, session_cookie, call
     r = client.get("/api/widget/summary")
     body = r.json()
     assert r.status_code == 200 and body["status"] == "success"
-    assert [w["app_id"] for w in body["data"]["widgets"]] == ["sukaketemu"]  # lain tak punya origin di env tes
+    assert [w["app_id"] for w in body["data"]["widgets"]] == ["sukaketemu"]
     assert all(c.url.host != "siska.upstream" for c in calls)
     assert calls[0].headers["authorization"].startswith("Bearer ")
     assert r.headers["cache-control"] == "private, no-store"
@@ -147,10 +198,8 @@ def test_logout_dev_menerima_loopback_dan_produksi_menolak(client, monkeypatch):
 
 
 def test_launch_terassc_berhasil(client, session_cookie):
-    client.cookies.update(session_cookie)
-    r = client.get("/api/sso/launch", params={"app": "terassc"})
-    assert r.status_code == 302
-    assert r.headers["location"].startswith("https://mysuka.test/terassc/sso-callback?code=")
+    code, _, state, cb, _ = launch_with_pkce(client, session_cookie, "terassc")
+    assert cb == "https://mysuka.test/terassc/sso-callback" and code and state
 
 
 def test_password_login_sets_http_only_portal_session(client, monkeypatch):
@@ -167,7 +216,7 @@ def test_password_login_sets_http_only_portal_session(client, monkeypatch):
             "id": "a5f6d3f0-77f7-4a73-9d9a-1d7bda8e99f0",
             "nim_nip": "DUMMY-MAH-00001", "email": "dummy@example.test",
             "name": "Dummy User", "role": "MAHASISWA", "faculty": "SAINTEK",
-            "department": "Informatika", "status": "ACTIVE", "photo_url": None,
+            "department": "Informatika", "status": "active", "photo_url": None,
         }})
 
     mock = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -195,17 +244,24 @@ def test_password_login_rejects_cross_origin(client):
     assert response.status_code == 403
 
 
-def test_password_login_invalid_credentials_is_generic(client, monkeypatch):
+def test_password_login_invalid_credentials_and_inactive_403(client, monkeypatch):
     from app.deps import http_client
     from app.main import app
 
     monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
     monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
-    mock = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(401)))
-    app.dependency_overrides[http_client] = lambda: mock
+    app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(401)))
     response = client.post(
         "/api/sso/password",
         headers={"origin": "https://mysuka.test"},
         json={"identifier": "DUMMY-MAH-00001", "password": "wrong-password"},
     )
-    assert response.status_code == 401 and response.json() == {"error": "invalid_credentials"}
+    assert response.status_code == 401 and response.json()["error"] == "invalid_credentials"
+
+    app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
+    inactive = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://mysuka.test"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+    )
+    assert inactive.status_code == 403 and inactive.json()["error"] == "access_denied"

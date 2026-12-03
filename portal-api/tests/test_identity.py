@@ -1,67 +1,71 @@
-import pytest
+import uuid
 
-from app.identity import CampusUser, claims_for_service, identity_secret, opaque_id, session_user
-from app.tokens import derive_user, sign_token
-from tests.conftest import decode_unverified
-
-
-def test_opaque_id_stabil_buram_dan_berbeda_per_lingkup(monkeypatch):
-    monkeypatch.setenv("IDENTITY_HMAC_SECRET", "rahasia-uji")
-    a = opaque_id("23106050059")
-    assert a == opaque_id("23106050059") and a.startswith("usr_") and len(a) == 36
-    assert "23106050059" not in a
-    assert a != opaque_id("23106050059", scope="siska")
-    assert a != opaque_id("23106050060")
-    monkeypatch.setenv("IDENTITY_HMAC_SECRET", "rahasia-lain")
-    assert a != opaque_id("23106050059"), "tanpa rahasia yang sama, id tidak bisa direproduksi"
+from app.identity import CampusUser, profile_claims, session_user
+from app.tokens import TYP_HANDOFF, derive_user, sign_token
+from tests.conftest import decode_unverified, launch_with_pkce, secret_of
 
 
-def test_produksi_tanpa_identity_secret_gagal_cepat(monkeypatch):
-    monkeypatch.setenv("ENV", "production")
-    with pytest.raises(RuntimeError):
-        identity_secret()
-
-
-def test_session_user_memuat_campus_id_internal_dan_id_buram():
-    cu = CampusUser(campus_id="U-77", email="a@student.uin-suka.ac.id", name="A", role="MAHASISWA", nim="23106050017")
+def test_session_user_menggunakan_uuid_dan_profile_claims_sesuai_kontrak():
+    uid = str(uuid.uuid4())
+    cu = CampusUser(
+        id=uid,
+        email="staf@uin-suka.ac.id",
+        name="Staf Akademik",
+        role="STAF",
+        nim_nip=None,
+        faculty="SAINTEK",
+        department="Tata Usaha",
+        status="active",
+        photo_url="https://cdn.example.test/staf.jpg",
+    )
     u = session_user(cu)
-    assert u["campus_id"] == "U-77" and u["id"].startswith("usr_") and u["nim_nip"] == "23106050017"
+    assert u["id"] == uid and u["nim_nip"] == "" and u["status"] == "active"
+    p = profile_claims(u)
+    assert p == {
+        "nim_nip": None,
+        "email": "staf@uin-suka.ac.id",
+        "name": "Staf Akademik",
+        "role": "STAF",
+        "faculty": "SAINTEK",
+        "department": "Tata Usaha",
+        "status": "active",
+        "photo_url": "https://cdn.example.test/staf.jpg",
+    }
 
 
-def test_layanan_biasa_menerima_klaim_penuh_siska_minimal():
-    u = derive_user("23106050017@student.uin-suka.ac.id", "Ahmad Zamroni")
-    full = claims_for_service(u, "sukaketemu")
-    assert full["email"] == u["email"] and full["id"] == u["id"] and "campus_id" not in full
-    minimal = claims_for_service(u, "siska")
-    assert set(minimal) == {"id", "primary_role"}
-    assert minimal["id"] != u["id"] and minimal["id"] == opaque_id(u["campus_id"], scope="siska")
+def test_handoff_jwt_semua_layanan_termasuk_siska_memakai_uuid_sub_konsisten(user):
+    t_siska, _ = decode_unverified(sign_token(user, 60, service="siska", purpose=TYP_HANDOFF, sid="sid-1"))
+    t_paas, _ = decode_unverified(sign_token(user, 60, service="paas", purpose=TYP_HANDOFF, sid="sid-1"))
+    assert t_siska["typ"] == "mysuka_sso" and t_siska["service_id"] == "siska"
+    assert t_paas["typ"] == "mysuka_sso" and t_paas["service_id"] == "paas"
+    assert t_siska["sub"] == t_paas["sub"] == user["id"]
+    assert uuid.UUID(t_siska["sub"])
+    assert t_siska["profile"]["email"] == user["email"]
+    assert t_siska["profile"]["status"] == "active"
 
 
-def test_privacy_services_dapat_dikonfigurasi(monkeypatch):
-    u = derive_user("a@uin-suka.ac.id", "A")
-    monkeypatch.setenv("PRIVACY_SERVICES", "siska,archive")
-    assert set(claims_for_service(u, "archive")) == {"id", "primary_role"}
-    monkeypatch.setenv("PRIVACY_SERVICES", "")
-    assert "email" in claims_for_service(u, "siska")
+def test_derive_user_menghasilkan_uuid_deterministik():
+    a = derive_user("23106050017@student.uin-suka.ac.id", "Ahmad Zamroni")
+    b = derive_user("23106050017@student.uin-suka.ac.id", "Ahmad Zamroni")
+    assert a["id"] == b["id"] and uuid.UUID(a["id"])
 
 
-def test_token_serah_terima_siska_tidak_memuat_data_pribadi_dan_terikat_layanan(user):
-    payload, _ = decode_unverified(sign_token(user, 120, service="siska"))
-    assert payload["svc"] == "siska" and payload["sub"] == payload["user"]["id"]
-    blob = str(payload)
-    for secret in (user["email"], user["name"], "23106050059"):
-        assert secret not in blob
-    other, _ = decode_unverified(sign_token(user, 120, service="paas"))
-    assert other["user"]["email"] == user["email"] and other["svc"] == "paas"
-    assert other["sub"] != payload["sub"]
-
-
-def test_launch_siska_via_api_memakai_id_khusus(client, session_cookie, user, monkeypatch):
-    from tests.conftest import secret_of
-    client.cookies.update(session_cookie)
-    r = client.get("/api/sso/launch", params={"app": "siska"})
-    code = r.headers["location"].split("code=")[1]
-    ex = client.post("/api/sso/exchange", json={"code": code, "client_id": "siska", "client_secret": secret_of("siska")})
-    payload, _ = decode_unverified(ex.json()["token"])
-    assert payload["svc"] == "siska" and payload["aud"] == "siska" and set(payload["user"]) == {"id", "primary_role"}
-    assert payload["sub"] == opaque_id(user["campus_id"], scope="siska")
+def test_launch_siska_via_api_menghasilkan_handoff_v1_1(client, session_cookie, user):
+    code, verifier, _, cb, _ = launch_with_pkce(client, session_cookie, "siska")
+    ex = client.post(
+        "/api/sso/exchange",
+        json={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": "siska",
+            "client_secret": secret_of("siska"),
+            "redirect_uri": cb,
+            "code_verifier": verifier,
+        },
+    )
+    payload, _ = decode_unverified(ex.json()["access_token"])
+    assert payload["typ"] == "mysuka_sso"
+    assert payload["service_id"] == "siska"
+    assert payload["aud"] == "siska"
+    assert payload["sub"] == user["id"]
+    assert payload["profile"]["status"] == "active"

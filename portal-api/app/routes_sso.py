@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import quote, urlencode
 
 import httpx
 import jwt
@@ -13,16 +14,38 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 from pydantic import BaseModel, Field
 
 from . import audit, google, store
-from .config import Settings, backchannel_logout_url, client_secrets, pkce_required, public_origin
-from .deps import current_user, http_client, settings_dep
+from .config import Settings, backchannel_logout_url, client_secrets
+from .deps import http_client, settings_dep
+from .identity_client import (
+    IdentityUnavailable,
+    InvalidCredentials,
+    UserNotActive,
+    UserNotRegistered,
+    authenticate_user,
+    get_user_by_id,
+    resolve_user,
+)
 from .security import client_ip, is_same_origin, rate_limit, rate_limited, safe_return_to
-from .services import SERVICES, get_service
-from .tokens import decode_session, derive_user, sign_logout_token, sign_token
-from .identity_client import resolve_user, authenticate_user, IdentityUnavailable, UserNotRegistered, UserNotActive, InvalidCredentials
+from .services import SERVICES, Service, callback_url_for, get_service, is_service_enabled, start_url_for
+from .tokens import decode_session, decode_session_with_state, derive_user, sign_logout_token, sign_token
 
 log = logging.getLogger("mysuka.sso")
 router = APIRouter(prefix="/api/sso")
 NO_STORE = {"Cache-Control": "no-store"}
+_DUMMY_SECRET = "dummy-constant-time-client-secret-padding-32"
+
+
+def oauth_error(
+    error: str,
+    description: str,
+    status: int,
+    extra_headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    return JSONResponse(
+        {"error": error, "error_description": description},
+        status_code=status,
+        headers={**NO_STORE, "Pragma": "no-cache", **(extra_headers or {})},
+    )
 
 
 def _set_session(resp: Response, s: Settings, user: dict) -> None:
@@ -49,7 +72,7 @@ async def password_login(
     """Login password melalui direktori pusat; hanya cookie sesi HttpOnly yang dikembalikan ke browser."""
     ip = client_ip(request)
     if not is_same_origin(request, s.base_url, s.allowed_origins, allow_loopback=not s.production):
-        return JSONResponse({"error": "forbidden"}, status_code=403, headers=NO_STORE)
+        return oauth_error("forbidden", "Cross-origin password login is not permitted.", 403)
     identifier = payload.identifier.strip()
     identifier_key = hashlib.sha256(identifier.lower().encode()).hexdigest()
     ip_ok, ip_retry = rate_limit(f"password-login-ip:{ip}", 10, 60)
@@ -57,18 +80,23 @@ async def password_login(
     if not ip_ok or not id_ok:
         audit.event("rate_limited", reason="password_login", ip=audit.mask_ip(ip))
         retry = max(ip_retry if not ip_ok else 0, id_retry if not id_ok else 0)
-        return JSONResponse(
-            {"error": "rate_limited"}, status_code=429,
-            headers={**NO_STORE, "Retry-After": str(max(1, retry))},
+        return oauth_error(
+            "rate_limited",
+            "Too many password login attempts.",
+            429,
+            {"Retry-After": str(max(1, retry))},
         )
     try:
         user = await authenticate_user(s, client, identifier, payload.password)
     except InvalidCredentials:
         audit.event("login_denied", reason="password_invalid", ip=audit.mask_ip(ip))
-        return JSONResponse({"error": "invalid_credentials"}, status_code=401, headers=NO_STORE)
+        return oauth_error("invalid_credentials", "Invalid identifier or password.", 401)
+    except UserNotActive:
+        audit.event("login_denied", reason="account_inactive", ip=audit.mask_ip(ip))
+        return oauth_error("access_denied", "Account is inactive or not permitted.", 403)
     except IdentityUnavailable:
         audit.event("login_denied", reason="identity_unavailable", ip=audit.mask_ip(ip))
-        return JSONResponse({"error": "identity_unavailable"}, status_code=503, headers=NO_STORE)
+        return oauth_error("identity_unavailable", "Identity directory is temporarily unavailable.", 503)
 
     user.update({
         "identity_provider": "password",
@@ -80,7 +108,7 @@ async def password_login(
         _set_session(response, s, user)
     except store.StoreUnavailable:
         audit.event("login_denied", reason="session_store_unavailable", ip=audit.mask_ip(ip))
-        return JSONResponse({"error": "unavailable"}, status_code=503, headers=NO_STORE)
+        return oauth_error("unavailable", "Session store is temporarily unavailable.", 503)
     audit.event("login_success", user=user["id"], reason="password", ip=audit.mask_ip(ip))
     return response
 
@@ -145,11 +173,10 @@ async def callback(
         id_token = await google.exchange_code(s, client, code, verifier)
         claims = await run_in_threadpool(google.verify_id_token, s, id_token, nonce)
     except (google.LoginDenied, httpx.HTTPError, jwt.PyJWTError) as e:
-        log.error("callback gagal: %s", type(e).__name__)  # tanpa token/kode di log
+        log.error("callback gagal: %s", type(e).__name__)
         return fail("denied")
     directory_used = bool(s.identity_api_url and s.identity_api_key)
     try:
-        # Google verifies mailbox control; the campus directory is authoritative for profile and role.
         if directory_used:
             user = await resolve_user(s, client, claims["email"])
         elif s.production:
@@ -163,7 +190,6 @@ async def callback(
     except IdentityUnavailable:
         return fail("identity_unavailable")
 
-    # Metadata aman untuk sesi portal: hanya provider dan sumber profil. Jangan tampilkan `sub` IdP.
     user.update({
         "identity_provider": "google",
         "email_verified": claims.get("email_verified") is True,
@@ -179,121 +205,346 @@ async def callback(
     return resp
 
 
+_STATE = re.compile(r"^[A-Za-z0-9._~-]{16,128}$")
 _CHALLENGE = re.compile(r"^[A-Za-z0-9_-]{43}$")  # BASE64URL(SHA-256) tanpa padding
 
 
 @router.get("/launch")
 async def launch(
-    app: str, request: Request, code_challenge: str | None = None, code_challenge_method: str | None = None,
+    app: str,
+    request: Request,
+    state: str | None = None,
+    code_challenge: str | None = None,
+    code_challenge_method: str | None = None,
+    redirect_uri: str | None = None,
     s: Settings = Depends(settings_dep),
+    client: httpx.AsyncClient = Depends(http_client),
 ):
-    """Silent login. Default: Authorization Code (302 ke /{app}/sso-callback?code=<kode sekali pakai, 30 dtk>); backend
-    layanan menukarnya lewat POST /api/sso/exchange. JWT tidak pernah lewat URL. Mode lama (token di URL) hanya bila
-    SSO_LEGACY_TOKEN_HANDOFF=1."""
+    """Launch SSO Kontrak v1.1.0: Authorization Code + PKCE S256 + state wajib."""
     service = get_service(app)
-    if not service:
-        return PlainTextResponse("Layanan tidak ditemukan", status_code=404)
+    if not service or not is_service_enabled(service.id):
+        return oauth_error("unknown_service", "Service ID is not registered or enabled.", 404)
+
+    expected_callback = callback_url_for(service, s)
+    start_url = start_url_for(service, s)
+
+    if redirect_uri is not None and redirect_uri != expected_callback:
+        return oauth_error("invalid_request", "redirect_uri does not match registered callback URL.", 400)
+
     token = request.cookies.get(s.session_cookie)
-    session = decode_session(token) if token else None
+
+    if state is None and code_challenge is None and code_challenge_method is None:
+        session = decode_session(token, slide=True) if token else None
+        if not session:
+            return_path = f"/api/sso/launch?{urlencode({'app': service.id})}"
+            return _redirect(f"{s.base_url}/login?returnTo={quote(return_path, safe='')}")
+        return RedirectResponse(start_url, status_code=302, headers={**NO_STORE, "Referrer-Policy": "no-referrer"})
+
+    if (
+        not state
+        or not _STATE.match(state)
+        or not code_challenge
+        or code_challenge_method != "S256"
+        or not _CHALLENGE.match(code_challenge)
+    ):
+        return oauth_error("invalid_request", "state and PKCE S256 parameters are required and must be valid.", 400)
+
+    session = decode_session(token, slide=True) if token else None
     if not session:
-        from urllib.parse import quote
-        return _redirect(f"{s.base_url}/login?returnTo={quote(f'/api/sso/launch?app={service.id}', safe='')}")
+        return_params: dict[str, str] = {
+            "app": service.id,
+            "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": code_challenge_method,
+        }
+        if redirect_uri is not None:
+            return_params["redirect_uri"] = redirect_uri
+        return_path = f"/api/sso/launch?{urlencode(return_params)}"
+        return _redirect(f"{s.base_url}/login?returnTo={quote(return_path, safe='')}")
+
     user, sid = session["user"], session["sid"]
     ok, retry = rate_limit(f"launch:{user['id']}", 30, 60)
     if not ok:
-        return PlainTextResponse("Terlalu banyak permintaan", status_code=429, headers={**NO_STORE, "Retry-After": str(retry)})
+        return oauth_error("rate_limited", "Too many launch requests.", 429, {"Retry-After": str(retry)})
 
-    base = public_origin(service.id) or s.base_url
-    headers = {**NO_STORE, "Referrer-Policy": "no-referrer"}
-    if s.legacy_token_handoff:
-        handoff = sign_token(user, s.handoff_ttl, service=service.id, sid=sid)
-        return RedirectResponse(f"{base}{service.href}/sso-callback?token={handoff}", status_code=302, headers=headers)
+    fresh_user = user
+    if s.identity_api_url and s.identity_api_key:
+        try:
+            fresh_user = await get_user_by_id(s, client, user["id"])
+        except (UserNotActive, UserNotRegistered):
+            try:
+                store.revoke_session(sid)
+            except store.StoreUnavailable:
+                pass
+            audit.event("launch_denied", service=service.id, user=user["id"], reason="account_inactive")
+            accept = request.headers.get("accept", "")
+            if "application/json" in accept and "text/html" not in accept:
+                resp: Response = oauth_error("access_denied", "Account is inactive or not registered.", 403)
+            else:
+                resp = _redirect(f"{s.base_url}/login?error=account_inactive")
+            resp.delete_cookie(s.session_cookie, path="/", secure=s.production, httponly=True, samesite="lax")
+            return resp
+        except IdentityUnavailable:
+            audit.event("launch_denied", service=service.id, user=user["id"], reason="identity_unavailable")
+            return oauth_error("identity_unavailable", "Identity directory is temporarily unavailable.", 503)
 
-    if not client_secrets(service.id):  # fail closed: tanpa rahasia client, layanan tak dapat menukar kode dengan aman
+    if not client_secrets(service.id):
         log.error("launch ditolak: SSO_CLIENT_SECRET_%s belum dikonfigurasi", service.id.upper())
         audit.event("launch_denied", service=service.id, reason="no_client_secret")
-        return PlainTextResponse("Layanan belum dikonfigurasi untuk SSO", status_code=503, headers=NO_STORE)
-    challenge = None
-    if code_challenge is not None:
-        if code_challenge_method != "S256" or not _CHALLENGE.match(code_challenge):
-            return PlainTextResponse("code_challenge tidak valid (wajib S256)", status_code=400, headers=NO_STORE)
-        challenge = code_challenge
-    elif pkce_required(s, service.id):  # layanan wajib PKCE: minta layanan memulai alurnya sendiri
-        return RedirectResponse(f"{base}{service.href}/sso-start", status_code=302, headers=headers)
+        return oauth_error("server_error", "Service SSO client secret is not configured.", 500)
+
     try:
-        code = store.issue_code({"user": user, "sid": sid, "service": service.id, "challenge": challenge}, s.code_ttl)
+        code = store.issue_code(
+            {
+                "user": fresh_user,
+                "sid": sid,
+                "service": service.id,
+                "redirect_uri": expected_callback,
+                "challenge": code_challenge,
+            },
+            s.code_ttl,
+        )
     except store.StoreUnavailable:
-        return PlainTextResponse("Layanan sementara tidak tersedia", status_code=503, headers={**NO_STORE, "Retry-After": "5"})
-    audit.event("launch", service=service.id, user=user["id"], reason="pkce" if challenge else "no_pkce")
-    return RedirectResponse(f"{base}{service.href}/sso-callback?code={code}", status_code=302, headers=headers)
+        return oauth_error("unavailable", "Session store is temporarily unavailable.", 503, {"Retry-After": "5"})
+
+    audit.event("launch", service=service.id, user=fresh_user["id"], reason="pkce")
+    headers = {**NO_STORE, "Referrer-Policy": "no-referrer"}
+    target = f"{expected_callback}?{urlencode({'code': code, 'state': state})}"
+    return RedirectResponse(target, status_code=302, headers=headers)
+
+
+def _authenticate_client(
+    client_id: str, client_secret: str, ip: str, *, count_failure: bool = True,
+) -> tuple[Service | None, JSONResponse | None]:
+    service = get_service(client_id)
+    enabled = bool(service and is_service_enabled(service.id))
+    secrets_ok = client_secrets(service.id) if enabled and service else []
+    candidates = secrets_ok or [_DUMMY_SECRET]
+    matches = [store.constant_time_equals(client_secret, sec) for sec in candidates]
+    if not service or not enabled:
+        audit.event("exchange_fail", reason="unknown_service", service=client_id[:40], ip=audit.mask_ip(ip))
+        return None, oauth_error("unknown_service", "Service ID is not registered or enabled.", 404)
+    if not secrets_ok or not any(matches):
+        if count_failure:
+            rate_limit(f"exchange-fail:{ip}", 10, 60)
+        audit.event("exchange_fail", reason="invalid_client", service=service.id, ip=audit.mask_ip(ip))
+        return None, oauth_error("invalid_client", "Client authentication failed.", 401)
+    return service, None
 
 
 class ExchangeRequest(BaseModel):
-    code: str = Field(min_length=20, max_length=200)
+    grant_type: str = Field(min_length=1, max_length=40)
     client_id: str = Field(min_length=1, max_length=40)
     client_secret: str = Field(min_length=1, max_length=256)
-    code_verifier: str | None = Field(default=None, min_length=43, max_length=128)
-
-
-def _oauth_error(error: str, status: int) -> JSONResponse:
-    return JSONResponse({"error": error}, status_code=status, headers={**NO_STORE, "Pragma": "no-cache"})
+    code: str = Field(min_length=20, max_length=200)
+    redirect_uri: str = Field(min_length=1, max_length=512)
+    code_verifier: str = Field(min_length=43, max_length=128)
 
 
 @router.post("/exchange")
 async def exchange(body: ExchangeRequest, request: Request, s: Settings = Depends(settings_dep)):
-    """Back-channel (server-ke-server): tukar kode sekali pakai dengan JWT serah-terima pendek (aud = layanan)."""
+    """Back-channel (server-ke-server): tukar kode sekali pakai dengan Handoff JWT RS256."""
     ip = client_ip(request)
     if rate_limited(f"exchange-fail:{ip}", 10) or not rate_limit(f"exchange:{body.client_id}:{ip}", 120, 60)[0]:
         audit.event("rate_limited", reason="exchange", service=body.client_id[:40], ip=audit.mask_ip(ip))
-        return _oauth_error("rate_limited", 429)
-    service = get_service(body.client_id)
-    secrets_ok = client_secrets(service.id) if service else []
-    # Bandingkan ke SEMUA rahasia (utama + _NEXT) tanpa hubung-singkat agar waktu tidak membocorkan yang mana.
-    matches = [store.constant_time_equals(body.client_secret, sec) for sec in secrets_ok]
-    if not service or not any(matches):
-        rate_limit(f"exchange-fail:{ip}", 10, 60)  # hitung hanya kegagalan: batasi tebakan rahasia
-        audit.event("exchange_fail", reason="invalid_client", service=service.id if service else None, ip=audit.mask_ip(ip))
-        return _oauth_error("invalid_client", 401)
-    entry = store.consume_code(body.code)  # sekali pakai: terhapus walau verifikasi di bawah gagal
-    if entry is None or entry["service"] != service.id:
+        return oauth_error("rate_limited", "Too many token exchange requests.", 429)
+    if body.grant_type != "authorization_code":
+        return oauth_error("invalid_request", "Unsupported grant_type; expected authorization_code.", 400)
+
+    service, err = _authenticate_client(body.client_id, body.client_secret, ip)
+    if err or not service:
+        return err
+
+    entry = store.consume_code(body.code)
+    expected_cb = callback_url_for(service, s)
+    if (
+        entry is None
+        or entry["service"] != service.id
+        or entry.get("redirect_uri") != body.redirect_uri
+        or body.redirect_uri != expected_cb
+    ):
         audit.event("exchange_fail", reason="invalid_grant", service=service.id, ip=audit.mask_ip(ip))
-        return _oauth_error("invalid_grant", 400)
-    if entry["challenge"] is None and pkce_required(s, service.id):
-        audit.event("exchange_fail", reason="pkce_required", service=service.id, ip=audit.mask_ip(ip))
-        return _oauth_error("invalid_grant", 400)
-    if entry["challenge"] is not None:
-        if not body.code_verifier or not store.constant_time_equals(google.pkce_challenge(body.code_verifier), entry["challenge"]):
-            audit.event("exchange_fail", reason="pkce_mismatch", service=service.id, ip=audit.mask_ip(ip))
-            return _oauth_error("invalid_grant", 400)
-    if not store.session_alive(entry["sid"]):  # pengguna sudah logout / sesi idle selama kode beredar
+        return oauth_error("invalid_grant", "Authorization code is invalid, expired, or redirect_uri mismatch.", 400)
+
+    if not entry.get("challenge") or not store.constant_time_equals(google.pkce_challenge(body.code_verifier), entry["challenge"]):
+        audit.event("exchange_fail", reason="pkce_mismatch", service=service.id, ip=audit.mask_ip(ip))
+        return oauth_error("invalid_grant", "PKCE verification failed.", 400)
+
+    if not store.session_alive(entry["sid"]):
         audit.event("exchange_fail", reason="session_ended", service=service.id, ip=audit.mask_ip(ip))
-        return _oauth_error("invalid_grant", 400)
+        return oauth_error("invalid_grant", "Central session is no longer active.", 400)
+
+    if entry["user"].get("status", "active") != "active":
+        audit.event("exchange_fail", reason="account_inactive", service=service.id, ip=audit.mask_ip(ip))
+        return oauth_error("access_denied", "User account is not active.", 403)
+
+    store.record_session_service(entry["sid"], service.id)
     audit.event("exchange_ok", service=service.id, user=entry["user"]["id"])
-    token = sign_token(entry["user"], s.handoff_ttl, service=service.id, sid=entry["sid"])
+    access_token = sign_token(entry["user"], s.handoff_ttl, service=service.id, sid=entry["sid"])
     return JSONResponse(
-        {"token": token, "token_type": "Bearer", "expires_in": s.handoff_ttl},
+        {"token_type": "Bearer", "access_token": access_token, "expires_in": s.handoff_ttl},
         headers={**NO_STORE, "Pragma": "no-cache"},
     )
 
 
-@router.get("/session")
-async def session_status(_: dict[str, Any] = Depends(current_user)):
-    """Dipakai portal-web (internal) untuk memastikan sesi belum dicabut; verifikasi JWKS saja tidak mengetahuinya."""
-    return JSONResponse({"active": True}, headers=NO_STORE)
+async def _notify_backchannel(
+    client: httpx.AsyncClient, user_id: str, sid: str, services: list[str] | None = None,
+) -> None:
+    targets = [
+        (sv.id, backchannel_logout_url(sv.id))
+        for sv in SERVICES
+        if backchannel_logout_url(sv.id) and (not services or sv.id in services)
+    ]
 
-
-async def _notify_backchannel(client: httpx.AsyncClient, user: dict[str, Any], sid: str) -> None:
     async def one(service_id: str, url: str) -> None:
-        try:
-            res = await client.post(url, data={"logout_token": sign_logout_token(user, sid, service_id)}, timeout=2.0)
-            if res.status_code >= 400:  # layanan menolak: sesinya mungkin masih hidup di sana
-                log.warning("back-channel logout ditolak layanan=%s status=%s", service_id, res.status_code)
-                audit.event("backchannel_logout_failed", service=service_id, reason=f"http_{res.status_code}")
-        except httpx.HTTPError as exc:
-            log.warning("back-channel logout gagal: layanan=%s %s", service_id, type(exc).__name__)
-            audit.event("backchannel_logout_failed", service=service_id, reason=type(exc).__name__)
+        token = sign_logout_token(user_id, sid, service_id)
+        backoffs = (0.5, 1.5)
+        for attempt in range(1, 4):
+            try:
+                res = await client.post(url, json={"logout_token": token}, timeout=2.0)
+                if res.status_code < 400:
+                    audit.event("backchannel_logout_ok", service=service_id, count=attempt)
+                    return
+                reason = f"http_{res.status_code}"
+                if res.status_code < 500 or attempt == 3:
+                    log.warning("back-channel logout ditolak layanan=%s status=%s attempt=%s", service_id, res.status_code, attempt)
+                    audit.event("backchannel_logout_failed", service=service_id, reason=reason, count=attempt)
+                    return
+            except httpx.HTTPError as exc:
+                reason = type(exc).__name__
+                if attempt == 3:
+                    log.warning("back-channel logout gagal: layanan=%s %s attempt=%s", service_id, reason, attempt)
+                    audit.event("backchannel_logout_failed", service=service_id, reason=reason, count=attempt)
+                    return
+            await asyncio.sleep(backoffs[attempt - 1])
 
-    await asyncio.gather(*(one(sv.id, backchannel_logout_url(sv.id)) for sv in SERVICES if backchannel_logout_url(sv.id)))
+    if targets:
+        await asyncio.gather(*(one(service_id, url) for service_id, url in targets))
+
+
+@router.get("/session")
+async def session_status(
+    request: Request,
+    background: BackgroundTasks,
+    s: Settings = Depends(settings_dep),
+    client: httpx.AsyncClient = Depends(http_client),
+):
+    """Periksa status sesi portal tanpa menggeser idle timer."""
+    token = request.cookies.get(s.session_cookie)
+    payload, expired = decode_session_with_state(token, slide=False) if token else (None, None)
+    if expired:
+        background.add_task(_notify_backchannel, client, expired["user"]["id"], expired["sid"], expired["services"])
+    if not payload:
+        return oauth_error("unauthenticated", "Session is inactive or expired.", 401)
+    return JSONResponse(
+        {
+            "active": True,
+            "idle_expires_at": payload["idle_expires_at"],
+            "abs_expires_at": payload["abs_expires_at"],
+            "warn_before_seconds": s.session_warn_seconds,
+        },
+        headers=NO_STORE,
+    )
+
+
+@router.post("/session/keepalive")
+async def session_keepalive(request: Request, s: Settings = Depends(settings_dep)):
+    """Perbarui idle timer sesi portal akibat interaksi manusia di portal."""
+    if not is_same_origin(request, s.base_url, s.allowed_origins, allow_loopback=not s.production):
+        return oauth_error("forbidden", "Cross-origin keepalive is not permitted.", 403)
+    token = request.cookies.get(s.session_cookie)
+    payload = decode_session(token, slide=False) if token else None
+    if not payload:
+        return oauth_error("unauthenticated", "Session is inactive or expired.", 401)
+    ok, retry = rate_limit(f"keepalive:{payload['user']['id']}", 30, 60)
+    if not ok:
+        return oauth_error("rate_limited", "Too many keepalive requests.", 429, {"Retry-After": str(retry)})
+    slid = decode_session(token, slide=True) if token else None
+    if not slid:
+        return oauth_error("unauthenticated", "Session is inactive or expired.", 401)
+    return JSONResponse(
+        {
+            "active": True,
+            "idle_expires_at": slid["idle_expires_at"],
+            "abs_expires_at": slid["abs_expires_at"],
+        },
+        headers=NO_STORE,
+    )
+
+
+class SessionSyncRequest(BaseModel):
+    client_id: str = Field(min_length=1, max_length=40)
+    client_secret: str = Field(min_length=1, max_length=256)
+    sid: str = Field(min_length=1, max_length=128)
+    sub: str = Field(min_length=1, max_length=128)
+
+
+@router.post("/session/check")
+async def session_check(
+    body: SessionSyncRequest,
+    request: Request,
+    background: BackgroundTasks,
+    client: httpx.AsyncClient = Depends(http_client),
+):
+    """Server-ke-server: microapp memeriksa keaktifan sesi pusat tanpa memperpanjang idle timer."""
+    ip = client_ip(request)
+    if rate_limited(f"exchange-fail:{ip}", 10):
+        return oauth_error("rate_limited", "Too many authentication failures.", 429)
+    service, err = _authenticate_client(body.client_id, body.client_secret, ip)
+    if err or not service:
+        return err
+    state = store.get_session_state(body.sid, slide=False)
+    if state is not None and state.get("expired"):
+        background.add_task(_notify_backchannel, client, state["user"]["id"], state["sid"], state["services"])
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    if state is None or state["user"]["id"] != body.sub:
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    return JSONResponse(
+        {
+            "active": True,
+            "idle_expires_at": int(state["idle_exp"]),
+            "abs_expires_at": int(state["abs_exp"]),
+        },
+        headers=NO_STORE,
+    )
+
+
+@router.post("/session/activity")
+async def session_activity(
+    body: SessionSyncRequest,
+    request: Request,
+    background: BackgroundTasks,
+    client: httpx.AsyncClient = Depends(http_client),
+):
+    """Server-ke-server: microapp melaporkan aktivitas bermakna manusia untuk memperbarui idle timer pusat."""
+    ip = client_ip(request)
+    if rate_limited(f"exchange-fail:{ip}", 10):
+        return oauth_error("rate_limited", "Too many authentication failures.", 429)
+    service, err = _authenticate_client(body.client_id, body.client_secret, ip)
+    if err or not service:
+        return err
+    state = store.get_session_state(body.sid, slide=False)
+    if state is None:
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    if state.get("expired"):
+        background.add_task(_notify_backchannel, client, state["user"]["id"], state["sid"], state["services"])
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    if state["user"]["id"] != body.sub:
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    ok, retry = rate_limit(f"activity:{body.sid}", 60, 60)
+    if not ok:
+        return oauth_error("rate_limited", "Too many activity reports.", 429, {"Retry-After": str(retry)})
+    slid = store.get_session_state(body.sid, slide=True)
+    if not slid or slid.get("expired"):
+        return JSONResponse({"active": False}, headers=NO_STORE)
+    return JSONResponse(
+        {
+            "active": True,
+            "idle_expires_at": int(slid["idle_exp"]),
+            "abs_expires_at": int(slid["abs_exp"]),
+        },
+        headers=NO_STORE,
+    )
 
 
 @router.post("/logout")
@@ -301,8 +552,7 @@ async def logout(
     request: Request, background: BackgroundTasks, s: Settings = Depends(settings_dep),
     client: httpx.AsyncClient = Depends(http_client),
 ):
-    """Mengubah status: hanya POST + cek Origin (mencegah logout-CSRF). Sesi dicabut di SERVER (bukan hanya cookie
-    dihapus) dan layanan diberi tahu lewat back-channel logout."""
+    """Global logout dari portal: mencabut sid pusat dan mengirim back-channel logout."""
     if not is_same_origin(request, s.base_url, s.allowed_origins, allow_loopback=not s.production):
         log.warning("logout ditolak: origin=%s diharapkan=%s", request.headers.get("origin"), s.base_url)
         return PlainTextResponse(
@@ -310,16 +560,19 @@ async def logout(
             status_code=403, headers=NO_STORE,
         )
     token = request.cookies.get(s.session_cookie)
-    session = decode_session(token) if token else None
+    session = decode_session(token, slide=False) if token else None
     if session:
+        services: list[str] = []
         try:
-            store.revoke_session(session["sid"])
+            revoked = store.revoke_session(session["sid"])
+            if revoked:
+                services = list(revoked.get("services") or [])
         except store.StoreUnavailable:
-            audit.event("logout_revoke_failed", user=session["user"]["id"])  # cookie tetap dihapus; sesi mati oleh idle/exp
+            audit.event("logout_revoke_failed", user=session["user"]["id"])
         else:
             audit.event("logout", user=session["user"]["id"])
-        background.add_task(_notify_backchannel, client, session["user"], session["sid"])
+        background.add_task(_notify_backchannel, client, session["user"]["id"], session["sid"], services)
     resp = _redirect(f"{s.base_url}/login", 303)
     resp.delete_cookie(s.session_cookie, path="/", secure=s.production, httponly=True, samesite="lax")
-    resp.headers["Clear-Site-Data"] = '"cache", "storage"'  # bersihkan cache & storage origin portal (data layanan di bawahnya)
+    resp.headers["Clear-Site-Data"] = '"cache", "storage"'
     return resp

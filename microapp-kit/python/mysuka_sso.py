@@ -1,73 +1,136 @@
 """Kit keamanan SSO My-SUKA untuk backend layanan (Python / FastAPI / Starlette / Flask).
 
-Satu berkas, dua dependensi (`pyjwt[crypto]`, `httpx`). Semua pemeriksaan yang SERING terlewat tim layanan ada di sini
-dan gagal tertutup: algoritma dikunci RS256, `iss`, `aud` (harus persis id layanan), `typ`, `svc`, `exp`, `iat`,
-umur token maksimum, `jti` sekali pakai, serta aturan OIDC Back-Channel Logout. Salin berkas ini ke layanan Anda
-(atau `pip install` dari repo ini) dan JANGAN menulis ulang verifikasinya sendiri.
-
-Rahasia client (SSO_CLIENT_SECRET) hanya dibaca dari environment di server; modul ini tidak pernah mencatatnya.
+Mematuhi Kontrak SSO Final v1.1.0: RS256, JWKS dengan kid wajib, iss, aud == client_id,
+typ (mysuka_sso / mysuka_widget / mysuka_backchannel_logout), service_id, sub UUID,
+profile.status == "active", umur token maks 60 detik, jti sekali pakai, PKCE S256 + state,
+dan sinkronisasi sesi pusat.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import os
+import re
 import secrets
 import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import jwt
 from jwt import PyJWKClient
 
 __all__ = [
-    "BACKCHANNEL_EVENT", "SsoConfig", "SsoError", "Claims", "MemoryReplayCache", "RedisReplayCache", "SessionIndex",
-    "Verifier", "new_pkce", "exchange_code", "session_cookie", "security_headers", "safe_next",
+    "BACKCHANNEL_EVENT",
+    "MAX_TOKEN_LIFETIME",
+    "LEEWAY",
+    "SsoConfig",
+    "SsoError",
+    "Claims",
+    "MemoryReplayCache",
+    "RedisReplayCache",
+    "SessionIndex",
+    "CentralSessionSync",
+    "Verifier",
+    "new_pkce",
+    "new_login_transaction",
+    "verify_state",
+    "exchange_code",
+    "session_cookie",
+    "security_headers",
+    "safe_next",
 ]
 
 BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
-MAX_TOKEN_LIFETIME = 120  # detik; portal menerbitkan 60 (handoff/widget) dan 60 (logout). Lebih panjang = ditolak.
-LEEWAY = 5
+MAX_TOKEN_LIFETIME = 60  # detik; Kontrak § 5.6 & § 6.3
+LEEWAY = 30              # detik; Kontrak § 6.3
+_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 
 class SsoError(Exception):
     """Token/kode/konfigurasi tidak sah. Pesan aman untuk log (tanpa token); jangan diteruskan ke pengguna."""
 
 
+def _validate_url(name: str, url: str, production: bool) -> None:
+    u = urlparse(url)
+    if u.scheme not in ("https", "http") or not u.netloc:
+        raise SsoError(f"{name} bukan URL yang valid")
+    if production and u.scheme != "https" and u.hostname not in ("localhost", "127.0.0.1", "portal-api"):
+        raise SsoError(f"{name} wajib https di produksi")
+
+
 @dataclass(frozen=True)
 class SsoConfig:
-    service_id: str          # persis id layanan di portal, mis. "sukaketemu"
-    issuer: str              # SSO_ISSUER, mis. https://mysuka.portal.ac.id
-    jwks_url: str            # SSO_JWKS_URL
-    exchange_url: str        # https://<portal>/api/sso/exchange
-    client_secret: str       # SSO_CLIENT_SECRET (>= 32 karakter), hanya dari secret manager
+    service_id: str          # client_id layanan di portal, mis. "sukaketemu"
+    issuer: str              # MYSUKA_ISSUER / SSO_ISSUER
+    jwks_url: str            # MYSUKA_JWKS_URL / SSO_JWKS_URL
+    exchange_url: str        # {issuer}/api/sso/exchange
+    client_secret: str       # MYSUKA_CLIENT_SECRET / SSO_CLIENT_SECRET (>= 32 karakter)
+    callback_url: str        # MYSUKA_CALLBACK_URL / SSO_CALLBACK_URL
+    session_check_url: str = ""
+    session_activity_url: str = ""
     production: bool = True
+
+    def __post_init__(self) -> None:
+        base = self.issuer.rstrip("/")
+        if not self.session_check_url:
+            object.__setattr__(self, "session_check_url", f"{base}/api/sso/session/check")
+        if not self.session_activity_url:
+            object.__setattr__(self, "session_activity_url", f"{base}/api/sso/session/activity")
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "SsoConfig":
         e = os.environ if env is None else env
-        missing = [k for k in ("SSO_SERVICE_ID", "SSO_ISSUER", "SSO_JWKS_URL", "SSO_EXCHANGE_URL", "SSO_CLIENT_SECRET") if not e.get(k)]
+        service_id = e.get("MYSUKA_CLIENT_ID") or e.get("SSO_SERVICE_ID") or ""
+        issuer = (e.get("MYSUKA_ISSUER") or e.get("SSO_ISSUER") or "").rstrip("/")
+        client_secret = e.get("MYSUKA_CLIENT_SECRET") or e.get("SSO_CLIENT_SECRET") or ""
+        callback_url = e.get("MYSUKA_CALLBACK_URL") or e.get("SSO_CALLBACK_URL") or ""
+        jwks_url = e.get("MYSUKA_JWKS_URL") or e.get("SSO_JWKS_URL") or (f"{issuer}/.well-known/jwks.json" if issuer else "")
+        exchange_url = e.get("MYSUKA_EXCHANGE_URL") or e.get("SSO_EXCHANGE_URL") or (f"{issuer}/api/sso/exchange" if issuer else "")
+        check_url = e.get("MYSUKA_SESSION_CHECK_URL") or e.get("SSO_SESSION_CHECK_URL") or (f"{issuer}/api/sso/session/check" if issuer else "")
+        activity_url = e.get("MYSUKA_SESSION_ACTIVITY_URL") or e.get("SSO_SESSION_ACTIVITY_URL") or (f"{issuer}/api/sso/session/activity" if issuer else "")
+        missing = [
+            name
+            for name, val in (
+                ("MYSUKA_CLIENT_ID", service_id),
+                ("MYSUKA_ISSUER", issuer),
+                ("MYSUKA_CLIENT_SECRET", client_secret),
+                ("MYSUKA_CALLBACK_URL", callback_url),
+            )
+            if not val
+        ]
         if missing:
             raise SsoError(f"environment belum lengkap: {', '.join(missing)}")
         cfg = cls(
-            service_id=e["SSO_SERVICE_ID"], issuer=e["SSO_ISSUER"].rstrip("/"), jwks_url=e["SSO_JWKS_URL"],
-            exchange_url=e["SSO_EXCHANGE_URL"], client_secret=e["SSO_CLIENT_SECRET"],
+            service_id=service_id,
+            issuer=issuer,
+            jwks_url=jwks_url,
+            exchange_url=exchange_url,
+            client_secret=client_secret,
+            callback_url=callback_url,
+            session_check_url=check_url,
+            session_activity_url=activity_url,
             production=e.get("ENV", "production").lower() not in ("development", "test"),
         )
         cfg.validate()
         return cfg
 
     def validate(self) -> None:
+        if not self.service_id:
+            raise SsoError("MYSUKA_CLIENT_ID wajib diisi")
         if len(self.client_secret) < 32:
-            raise SsoError("SSO_CLIENT_SECRET minimal 32 karakter")
-        for name, url in (("SSO_ISSUER", self.issuer), ("SSO_JWKS_URL", self.jwks_url), ("SSO_EXCHANGE_URL", self.exchange_url)):
-            u = urlparse(url)
-            if u.scheme not in ("https", "http") or not u.netloc:
-                raise SsoError(f"{name} bukan URL yang valid")
-            if self.production and u.scheme != "https" and u.hostname not in ("localhost", "127.0.0.1", "portal-api"):
-                raise SsoError(f"{name} wajib https di produksi")
+            raise SsoError("MYSUKA_CLIENT_SECRET minimal 32 karakter")
+        for name, url in (
+            ("MYSUKA_ISSUER", self.issuer),
+            ("MYSUKA_JWKS_URL", self.jwks_url),
+            ("MYSUKA_EXCHANGE_URL", self.exchange_url),
+            ("MYSUKA_CALLBACK_URL", self.callback_url),
+            ("MYSUKA_SESSION_CHECK_URL", self.session_check_url),
+            ("MYSUKA_SESSION_ACTIVITY_URL", self.session_activity_url),
+        ):
+            _validate_url(name, url, self.production)
 
 
 # ------------------------------------------------------------------------------------------ anti-replay (`jti`)
@@ -102,24 +165,66 @@ class RedisReplayCache:
         self.r, self.prefix = client, prefix
 
     def seen_before(self, key: str, ttl: int) -> bool:
-        return self.r.set(self.prefix + key, "1", nx=True, ex=ttl) is None  # SET NX EX: None = sudah ada
+        return self.r.set(self.prefix + key, "1", nx=True, ex=ttl) is None
 
 
 # ------------------------------------------------------------------------------------------ indeks sesi untuk logout
 class SessionIndex:
-    """Memetakan `sid` portal -> sesi lokal layanan, agar back-channel logout dapat mengakhiri sesi yang benar.
-    Ganti dengan tabel/Redis di produksi; antarmukanya sengaja kecil: bind() saat membuat sesi, end_by_portal_sid() saat logout."""
+    """Memetakan `portal_sid` dan `sub` -> sesi lokal khusus `auth_source='mysuka'`, agar sesi lokal petugas
+    (`auth_source='local'`) tidak pernah ikut dicabut oleh back-channel logout."""
 
     def __init__(self) -> None:
-        self._lock, self._by_portal = threading.Lock(), {}
+        self._lock = threading.Lock()
+        self._by_portal: dict[str, set[str]] = {}
+        self._by_sub: dict[str, set[str]] = {}
+        self._meta: dict[str, tuple[str, str | None]] = {}
 
-    def bind(self, local_session_id: str, portal_sid: str) -> None:
+    def bind(
+        self,
+        local_session_id: str,
+        portal_sid: str,
+        *,
+        sub: str | None = None,
+        auth_source: str = "mysuka",
+    ) -> None:
+        if auth_source != "mysuka":
+            return
         with self._lock:
             self._by_portal.setdefault(portal_sid, set()).add(local_session_id)
+            if sub:
+                self._by_sub.setdefault(sub, set()).add(local_session_id)
+            self._meta[local_session_id] = (portal_sid, sub)
+
+    def _remove_ids(self, ids: set[str]) -> None:
+        for sid in ids:
+            meta = self._meta.pop(sid, None)
+            if not meta:
+                continue
+            psid, sub = meta
+            pset = self._by_portal.get(psid)
+            if pset:
+                pset.discard(sid)
+                if not pset:
+                    self._by_portal.pop(psid, None)
+            if sub:
+                sset = self._by_sub.get(sub)
+                if sset:
+                    sset.discard(sid)
+                    if not sset:
+                        self._by_sub.pop(sub, None)
 
     def end_by_portal_sid(self, portal_sid: str, destroy: Callable[[str], None]) -> int:
         with self._lock:
-            ids = self._by_portal.pop(portal_sid, set())
+            ids = set(self._by_portal.get(portal_sid, set()))
+            self._remove_ids(ids)
+        for i in ids:
+            destroy(i)
+        return len(ids)
+
+    def end_by_sub(self, sub: str, destroy: Callable[[str], None]) -> int:
+        with self._lock:
+            ids = set(self._by_sub.get(sub, set()))
+            self._remove_ids(ids)
         for i in ids:
             destroy(i)
         return len(ids)
@@ -128,8 +233,10 @@ class SessionIndex:
 # ------------------------------------------------------------------------------------------ verifikasi token
 @dataclass(frozen=True)
 class Claims:
-    sub: str            # id buram pengguna untuk layanan ini (usr_...)
-    sid: str            # id sesi portal khusus layanan ini (sid_...)
+    sub: str
+    sid: str
+    service_id: str
+    profile: dict[str, Any]
     role: str | None
     user: dict[str, Any]
     jti: str
@@ -141,40 +248,55 @@ class Verifier:
         cfg.validate()
         self.cfg = cfg
         self.replay = replay or MemoryReplayCache()
-        # Kunci HANYA dari JWKS_URL terkonfigurasi (PyJWKClient menolak token tanpa `kid` yang dikenal).
         self._jwks = jwks_client or PyJWKClient(cfg.jwks_url, cache_keys=True, lifespan=3600, timeout=3)
 
-    def _decode(self, token: str, *, header_typ: str | None = None) -> dict[str, Any]:
+    def _decode(self, token: str) -> dict[str, Any]:
         if not isinstance(token, str) or not token or len(token) > 8192:
             raise SsoError("token kosong atau terlalu panjang")
         try:
             header = jwt.get_unverified_header(token)
-            if header.get("alg") != "RS256":  # tolak none/HS*/ES*: kunci algoritma, jangan percaya header
+            if header.get("alg") != "RS256":
                 raise SsoError("alg bukan RS256")
-            if header_typ is not None and str(header.get("typ", "")).lower() != header_typ:
-                raise SsoError("typ header tidak sesuai")
+            if not isinstance(header.get("kid"), str) or not header["kid"]:
+                raise SsoError("kid tidak valid")
             key = self._jwks.get_signing_key_from_jwt(token).key
             payload = jwt.decode(
-                token, key, algorithms=["RS256"], issuer=self.cfg.issuer, audience=self.cfg.service_id, leeway=LEEWAY,
+                token,
+                key,
+                algorithms=["RS256"],
+                issuer=self.cfg.issuer,
+                audience=self.cfg.service_id,
+                leeway=LEEWAY,
                 options={"require": ["exp", "iat", "iss", "aud", "sub", "jti"]},
             )
         except SsoError:
             raise
         except jwt.PyJWTError as exc:
             raise SsoError(f"token ditolak: {type(exc).__name__}") from exc
-        except Exception as exc:  # noqa: BLE001 - jaringan JWKS dll.: gagal tertutup
+        except Exception as exc:  # noqa: BLE001
             raise SsoError(f"verifikasi gagal: {type(exc).__name__}") from exc
-        if payload["aud"] != self.cfg.service_id:  # PyJWT menerima daftar aud; kita wajib persis satu: layanan ini
+        if payload["aud"] != self.cfg.service_id:
             raise SsoError("aud bukan layanan ini")
-        if not isinstance(payload["jti"], str) or not isinstance(payload["sub"], str):
-            raise SsoError("jti/sub bukan string")
+        if not isinstance(payload["jti"], str) or not isinstance(payload["sub"], str) or not _UUID_RE.match(payload["sub"]):
+            raise SsoError("jti/sub tidak valid")
+        if payload["iat"] > time.time() + LEEWAY:
+            raise SsoError("iat di masa depan")
         if payload["exp"] - payload["iat"] > MAX_TOKEN_LIFETIME:
             raise SsoError("umur token melebihi batas")
         return payload
 
     def _claims(self, payload: dict[str, Any]) -> Claims:
-        user = payload.get("user") if isinstance(payload.get("user"), dict) else {}
-        return Claims(sub=payload["sub"], sid=str(payload.get("sid", "")), role=user.get("primary_role"), user=user, jti=payload["jti"], raw=payload)
+        profile = payload.get("profile") if isinstance(payload.get("profile"), dict) else {}
+        return Claims(
+            sub=payload["sub"],
+            sid=str(payload.get("sid", "")),
+            service_id=str(payload.get("service_id", self.cfg.service_id)),
+            profile=profile,
+            role=profile.get("role"),
+            user=profile,
+            jti=payload["jti"],
+            raw=payload,
+        )
 
     def _once(self, payload: dict[str, Any], scope: str) -> None:
         ttl = max(1, int(payload["exp"] - time.time()) + LEEWAY + 1)
@@ -182,75 +304,181 @@ class Verifier:
             raise SsoError("jti sudah dipakai (replay)")
 
     def verify_handoff(self, token: str) -> Claims:
-        """JWT hasil POST /api/sso/exchange. Sekali pakai. Setelah lolos, buat sesi lokal dan simpan `sid`."""
+        """JWT hasil POST /api/sso/exchange. Sekali pakai."""
         p = self._decode(token)
-        if p.get("typ") != "handoff" or p.get("svc") != self.cfg.service_id:
+        if p.get("typ") != "mysuka_sso" or p.get("service_id") != self.cfg.service_id:
             raise SsoError("bukan token handoff untuk layanan ini")
         if not isinstance(p.get("sid"), str) or not p["sid"]:
             raise SsoError("sid tidak ada")
+        profile = p.get("profile")
+        if not isinstance(profile, dict) or profile.get("status") != "active":
+            raise SsoError("profil pengguna tidak aktif")
         self._once(p, "handoff")
         return self._claims(p)
 
     def verify_widget(self, token: str) -> Claims:
-        """Bearer pada GET /<layanan>/api/widget/summary. Tidak sekali pakai (portal memakainya ulang dalam cache singkat)."""
+        """Bearer pada GET /<layanan>/api/widget/summary."""
         p = self._decode(token)
-        if p.get("typ") != "widget" or p.get("svc") != self.cfg.service_id:
+        if p.get("typ") != "mysuka_widget" or p.get("service_id") != self.cfg.service_id:
             raise SsoError("bukan token widget untuk layanan ini")
+        profile = p.get("profile")
+        if not isinstance(profile, dict) or profile.get("status") != "active":
+            raise SsoError("profil pengguna tidak aktif")
         return self._claims(p)
 
     def verify_logout(self, token: str) -> Claims:
-        """`logout_token` pada POST /<layanan>/api/backchannel-logout (OIDC Back-Channel Logout 1.0 §2.6)."""
-        p = self._decode(token, header_typ="logout+jwt")
-        events = p.get("events")
-        if not isinstance(events, dict) or BACKCHANNEL_EVENT not in events:
-            raise SsoError("events tidak memuat backchannel-logout")
-        if "nonce" in p:
-            raise SsoError("logout token tidak boleh memuat nonce")
+        """`logout_token` pada POST /<layanan>/api/backchannel-logout (Kontrak § 9.4)."""
+        p = self._decode(token)
+        if p.get("typ") != "mysuka_backchannel_logout":
+            raise SsoError("bukan token backchannel logout")
         if not isinstance(p.get("sid"), str) or not p["sid"]:
             raise SsoError("sid tidak ada")
         self._once(p, "logout")
         return self._claims(p)
 
 
-# ------------------------------------------------------------------------------------------ exchange + PKCE
+# ------------------------------------------------------------------------------------------ exchange + PKCE + state
 def new_pkce() -> tuple[str, str]:
-    """(code_verifier, code_challenge S256). Simpan verifier di cookie HttpOnly pendek milik layanan, bukan di URL."""
+    """(code_verifier, code_challenge S256)."""
     verifier = secrets.token_urlsafe(48)
     return verifier, base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
 
 
-def exchange_code(cfg: SsoConfig, code: str, code_verifier: str | None = None, *, post: Callable[..., Any] | None = None) -> str:
-    """Tukar `?code=` dengan JWT handoff (server-ke-server). Mengembalikan token MENTAH: lanjutkan ke Verifier.verify_handoff."""
+def new_login_transaction(cfg: SsoConfig) -> dict[str, str]:
+    """Buat transaksi PKCE S256 + state dan URL otorisasi My-SUKA."""
+    state = secrets.token_urlsafe(32)
+    verifier, challenge = new_pkce()
+    query = urlencode(
+        {
+            "app": cfg.service_id,
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "redirect_uri": cfg.callback_url,
+        }
+    )
+    return {
+        "state": state,
+        "verifier": verifier,
+        "challenge": challenge,
+        "authorize_url": f"{cfg.issuer}/api/sso/launch?{query}",
+    }
+
+
+def verify_state(expected_state: str | None, received_state: str | None) -> bool:
+    if not isinstance(expected_state, str) or not isinstance(received_state, str) or not expected_state or not received_state:
+        return False
+    return hmac.compare_digest(expected_state.encode(), received_state.encode())
+
+
+def exchange_code(cfg: SsoConfig, code: str, code_verifier: str, *, post: Callable[..., Any] | None = None) -> str:
+    """Tukar `?code=` dengan Handoff JWT (server-ke-server)."""
     if not isinstance(code, str) or not (20 <= len(code) <= 200):
         raise SsoError("code tidak valid")
+    if not isinstance(code_verifier, str) or len(code_verifier) < 43:
+        raise SsoError("code_verifier tidak valid")
     import httpx
 
-    body: dict[str, str] = {"code": code, "client_id": cfg.service_id, "client_secret": cfg.client_secret}
-    if code_verifier:
-        body["code_verifier"] = code_verifier
+    body = {
+        "grant_type": "authorization_code",
+        "client_id": cfg.service_id,
+        "client_secret": cfg.client_secret,
+        "code": code,
+        "redirect_uri": cfg.callback_url,
+        "code_verifier": code_verifier,
+    }
     try:
-        res = (post or httpx.post)(cfg.exchange_url, json=body, timeout=3.0, follow_redirects=False)  # tanpa redirect: rahasia tak ikut ke host lain
+        res = (post or httpx.post)(cfg.exchange_url, json=body, timeout=3.0, follow_redirects=False)
     except Exception as exc:  # noqa: BLE001
         raise SsoError(f"exchange gagal: {type(exc).__name__}") from exc
     if res.status_code != 200:
         raise SsoError(f"exchange ditolak: {res.status_code}")
     data = res.json()
-    token = data.get("token") if isinstance(data, dict) else None
+    token = data.get("access_token") if isinstance(data, dict) else None
     if not isinstance(token, str) or data.get("token_type") != "Bearer":
         raise SsoError("respons exchange tidak sah")
     return token
 
 
+# ------------------------------------------------------------------------------------------ sinkronisasi sesi pusat
+class CentralSessionSync:
+    """Klien sinkronisasi idle timeout pusat dengan caching lokal dan throttling aktivitas."""
+
+    def __init__(
+        self,
+        cfg: SsoConfig,
+        *,
+        check_interval_seconds: int = 60,
+        activity_throttle_seconds: int = 60,
+        post: Callable[..., Any] | None = None,
+    ) -> None:
+        self.cfg = cfg
+        self.check_interval = max(1, min(int(check_interval_seconds), 300))
+        self.activity_throttle = max(1, int(activity_throttle_seconds))
+        self._post = post
+        self._lock = threading.Lock()
+        self._check_cache: dict[str, float] = {}
+        self._last_activity: dict[str, float] = {}
+
+    def _call(self, url: str, sid: str, sub: str) -> dict[str, Any] | None:
+        import httpx
+
+        try:
+            res = (self._post or httpx.post)(
+                url,
+                json={"client_id": self.cfg.service_id, "client_secret": self.cfg.client_secret, "sid": sid, "sub": sub},
+                timeout=3.0,
+                follow_redirects=False,
+            )
+            if res.status_code != 200:
+                return None
+            data = res.json()
+            return data if isinstance(data, dict) else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    def check_session(self, sid: str, sub: str, *, force: bool = False) -> bool:
+        now = time.monotonic()
+        if not force:
+            with self._lock:
+                exp = self._check_cache.get(sid)
+                if exp is not None and exp > now:
+                    return True
+        data = self._call(self.cfg.session_check_url, sid, sub)
+        active = bool(data and data.get("active") is True)
+        with self._lock:
+            if active:
+                self._check_cache[sid] = now + self.check_interval
+            else:
+                self._check_cache.pop(sid, None)
+        return active
+
+    def report_activity(self, sid: str, sub: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            last = self._last_activity.get(sid)
+            if last is not None and now - last < self.activity_throttle:
+                return True
+            self._last_activity[sid] = now
+        data = self._call(self.cfg.session_activity_url, sid, sub)
+        active = bool(data and data.get("active") is True)
+        if not active:
+            with self._lock:
+                self._check_cache.pop(sid, None)
+        return active
+
+
 # ------------------------------------------------------------------------------------------ cookie, header, redirect
-def session_cookie(cfg: SsoConfig, name: str = "session") -> tuple[str, dict[str, Any]]:
-    """(nama, kwargs untuk `response.set_cookie`). Produksi: awalan __Host- (Secure, Path=/, tanpa Domain => host-only),
-    HttpOnly, SameSite=Lax. Jangan pernah memberi `domain=`: cookie layanan tidak boleh terkirim ke subdomain lain."""
-    prefixed = f"__Host-{name}" if cfg.production else name
-    return prefixed, {"httponly": True, "secure": cfg.production, "samesite": "lax", "path": "/"}
+def session_cookie(cfg: SsoConfig, name: str = "session", path: str = "/") -> tuple[str, dict[str, Any]]:
+    """(nama, kwargs untuk `response.set_cookie`). Produksi: `__Host-` jika Path=/, `__Secure-<svc>_` jika path sempit."""
+    if path == "/":
+        prefixed = f"__Host-{name}" if cfg.production else name
+    else:
+        prefixed = f"__Secure-{cfg.service_id}_{name}" if cfg.production else f"{cfg.service_id}_{name}"
+    return prefixed, {"httponly": True, "secure": cfg.production, "samesite": "lax", "path": path}
 
 
 def security_headers(*, sensitive: bool = False, hsts: bool = True) -> dict[str, str]:
-    """Header dasar untuk SEMUA respons layanan. sensitive=True (mis. SISKA): tanpa cache dan referrer hanya same-origin."""
     h = {
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
@@ -267,7 +495,6 @@ def security_headers(*, sensitive: bool = False, hsts: bool = True) -> dict[str,
 
 
 def safe_next(value: str | None, fallback: str = "/") -> str:
-    """Hanya path internal (cegah open redirect setelah login)."""
     if not value or not value.startswith("/") or value.startswith("//") or "\\" in value or any(ord(c) < 32 for c in value):
         return fallback
     return value

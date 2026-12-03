@@ -2,15 +2,16 @@
 
 **MySuka Portal** adalah gerbang tunggal (_superapp portal_) untuk layanan digital civitas akademika UIN Sunan Kalijaga. Portal menghubungkan:
 
-- **SukaKetemu** — pencarian dan pelaporan barang;
-- **CampusFix** — pelaporan kerusakan fasilitas;
-- **SISKA** — layanan pengaduan dan perlindungan;
-- **Archive** — materi dan arsip akademik;
-- **PaaS Praktikum** — lingkungan dan manajemen praktikum.
+- **SISKA** (`siska`) — layanan pengaduan dan perlindungan;
+- **CampusFix** (`campusfix`) — pelaporan kerusakan fasilitas;
+- **SukaKetemu** (`sukaketemu`) — pencarian dan pelaporan barang;
+- **TERAS-SC** (`terassc`) — administrasi dan operasional Student Center;
+- **Box Archive** (`archive`) — materi dan arsip akademik;
+- **PaaS** (`paas`) — manajemen praktikum dan lingkungan kontainer.
 
-Repository ini mengimplementasikan portal web, API identitas/SSO, routing edge, navbar bersama, design system, serta kontrak integrasi micro-app.
+Repository ini mengimplementasikan portal web, API identitas/SSO, direktori identitas (`identity-server`), routing edge, navbar bersama, design system, serta `microapp-kit` sesuai Kontrak SSO Final v1.1.0.
 
-> Dokumentasi teknis: [`docs/`](./docs/), terutama `ADOPSI-MICROAPP.md`, `KONTRAK-v1.1-USULAN.md`, `IDENTITAS-DAN-DATA-PENGGUNA.md`, dan `DEPLOY-VPS.md`.
+> Dokumentasi teknis: [`docs/`](./docs/), terutama `KONTRAK-SSO-v1.1.0.md`, `ADOPSI-MICROAPP.md`, `IDENTITAS-DAN-DATA-PENGGUNA.md`, dan `DEPLOY-VPS.md`.
 
 ## Ringkasan arsitektur
 
@@ -78,11 +79,12 @@ tests/                 Pengujian Node/TypeScript untuk cookie, navbar, token dan
 ### Navigasi ke layanan
 
 1. Dashboard membuka `/api/sso/launch?app=<service>`.
-2. API memvalidasi cookie sesi (tanda tangan, `typ`, belum dicabut) dan menerbitkan **kode otorisasi sekali pakai** (30 detik).
-3. Pengguna diarahkan ke `/<service>/sso-callback?code=<kode>`; JWT tidak pernah berada di URL.
-4. Backend micro-app menukar kode lewat `POST /api/sso/exchange` (`client_id` + `client_secret`, opsional PKCE) dan menerima JWT 60 detik ber-`aud` = id layanan, lalu memvalidasi signature, `iss`, `aud`, `exp`, `jti`, `svc` dan membuat sesi sendiri.
-   Detail kontrak dan status temuan keamanan: [`docs/KEAMANAN.md`](docs/KEAMANAN.md).
-5. Portal menyingkirkan cookie portal sebelum meneruskan trafik layanan; SISKA menerima isolasi tambahan.
+2. Portal memverifikasi sesi pusat lalu mengalihkan (`302`) ke `/<service>/sso-start`.
+3. Backend micro-app membangkitkan `state` + PKCE `S256` dan kembali ke `/api/sso/launch?app=<service>&state=...&code_challenge=...&code_challenge_method=S256&redirect_uri=...`.
+4. `portal-api` memverifikasi sesi pusat serta status akun `active` secara real-time di `identity-server`, lalu menerbitkan **kode otorisasi sekali pakai** (maks 30 detik) ke `/<service>/sso-callback?code=<kode>&state=<state>`.
+5. Backend micro-app memvalidasi `state`, menukar kode lewat `POST /api/sso/exchange` (`grant_type`, `client_id`, `client_secret`, `code`, `redirect_uri`, `code_verifier`), dan menerima Handoff JWT 60 detik (`typ="mysuka_sso"`, `sub` UUID `users.id`, `service_id`, `profile`) lalu membuat sesi lokal (`auth_source="mysuka"`) dan mengarahkan ke `/<service>/dashboard`.
+   Detail kontrak dan status temuan keamanan: [`docs/KONTRAK-SSO-v1.1.0.md`](docs/KONTRAK-SSO-v1.1.0.md) dan [`docs/KEAMANAN.md`](docs/KEAMANAN.md).
+6. Portal menyingkirkan cookie portal sebelum meneruskan trafik layanan; SISKA menerima isolasi tambahan.
 
 ### Dashboard widget
 
@@ -90,17 +92,12 @@ Dashboard memanggil `/api/widget/summary`. FastAPI mengumpulkan widget layanan s
 
 ## Identitas dan privasi
 
-MySuka tidak menyimpan password dan tidak memiliki database pengguna. ID global dibentuk sebagai:
+Direktori identitas (`identity-server`) menyimpan tabel `users` PostgreSQL dengan `id` (UUID) sebagai `sub` global yang stabil di seluruh layanan, `nim_nip` opsional (`NULL` diizinkan), serta `status` (`active` | `inactive` | `suspended`).
 
-```text
-usr_ + HMAC-SHA256(IDENTITY_HMAC_SECRET, "v1:<scope>:<campus_id>")[0:32]
-```
-
-- ID global digunakan oleh layanan biasa.
-- SISKA dapat menggunakan ID khusus layanan sehingga tidak mudah dicocokkan lintas layanan.
-- Klaim penuh berisi identitas portal yang diperlukan; layanan privasi hanya menerima ID dan peran.
-- `campus_id` sementara menggunakan email sampai tersedia ID permanen dari sumber kampus.
-- Token sesi berisi `jti`; layanan wajib menolak replay `jti` sesuai kontrak integrasi.
+- Pengguna terautentikasi di seluruh 6 layanan memakai UUID `users.id` yang sama (`sub`).
+- Pengguna anonim mandiri di SISKA tidak melalui SSO dan dikelola terpisah di SISKA.
+- Token handoff memuat `profile` lengkap sesuai Kontrak § 6.2; token widget hanya memuat `role` dan `status`.
+- Token berisi `jti` UUID; layanan wajib menolak replay `jti` sesuai `docs/KONTRAK-SSO-v1.1.0.md`.
 
 ## Setup lokal
 

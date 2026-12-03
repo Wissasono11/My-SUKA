@@ -84,6 +84,7 @@
 				replace token REDACTED
 				replace state REDACTED
 				replace logout_token REDACTED
+				replace code_challenge REDACTED
 			}
 			request>remote_ip ip_mask 24 56
 			request>client_ip ip_mask 24 56

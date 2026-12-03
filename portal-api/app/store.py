@@ -5,9 +5,9 @@ Dua backend dengan antarmuka sama:
 - Redis (`REDIS_URL`): dipakai bersama oleh beberapa worker/replika dan bertahan saat portal-api restart.
 
 Model sesi adalah ALLOWLIST: sebuah `sid` sah hanya bila terdaftar (dibuat saat login), belum melewati batas mutlak,
-dan belum melewati batas tak-aktif (idle). Pencabutan = menghapus `sid`. Dibandingkan daftar-cabut (denylist), restart
-atau kegagalan penyimpanan tidak pernah menghidupkan kembali sesi yang sudah dicabut: gagal => tutup.
+dan belum melewati batas tak-aktif (idle). Pencabutan = menghapus `sid`.
 """
+import copy
 import hmac
 import json
 import logging
@@ -30,18 +30,47 @@ def _now() -> float:
     return time.time()
 
 
+def _new_entry(user: dict[str, Any], abs_exp: float, idle_ttl: int, now: float) -> dict[str, Any]:
+    return {
+        "user_id": user["id"],
+        "user": user,
+        "abs_exp": float(abs_exp),
+        "idle_exp": min(float(abs_exp), now + idle_ttl),
+        "services": [],
+    }
+
+
+def _expired_result(sid: str, entry: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "expired": True,
+        "sid": sid,
+        "user": entry["user"],
+        "services": list(entry.get("services", [])),
+    }
+
+
+def _active_result(entry: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "expired": False,
+        "user": entry["user"],
+        "abs_exp": entry["abs_exp"],
+        "idle_exp": entry["idle_exp"],
+        "services": list(entry.get("services", [])),
+    }
+
+
 # --------------------------------------------------------------------------- memori
 class MemoryBackend:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._codes: dict[str, tuple[float, dict[str, Any]]] = {}
-        self._sessions: dict[str, tuple[float, float]] = {}  # sid -> (batas mutlak, batas idle)
+        self._sessions: dict[str, dict[str, Any]] = {}
 
     @staticmethod
     def _prune(table: dict, now: float, expiry_of) -> None:
         for k in [k for k, v in table.items() if expiry_of(v) <= now]:
             del table[k]
-        while len(table) >= MAX_ENTRIES:  # batas keras: buang yang tertua (dict menjaga urutan sisip)
+        while len(table) >= MAX_ENTRIES:
             del table[next(iter(table))]
 
     def issue_code(self, code: str, payload: dict[str, Any], ttl: int) -> None:
@@ -56,30 +85,35 @@ class MemoryBackend:
             entry = self._codes.pop(code, None)
         return entry[1] if entry is not None and entry[0] > _now() else None
 
-    def start_session(self, sid: str, abs_exp: float, idle_ttl: int) -> None:
+    def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
         now = _now()
         with self._lock:
             if len(self._sessions) >= MAX_ENTRIES:
-                self._prune(self._sessions, now, lambda v: min(v[0], v[1]))
-            self._sessions[sid] = (abs_exp, now + idle_ttl)
+                self._prune(self._sessions, now, lambda v: min(v["abs_exp"], v["idle_exp"]))
+            self._sessions[sid] = _new_entry(user, abs_exp, idle_ttl, now)
 
-    def touch_session(self, sid: str, idle_ttl: int, slide: bool = True) -> bool:
+    def get_session_state(self, sid: str, idle_ttl: int, slide: bool = False) -> dict[str, Any] | None:
         now = _now()
         with self._lock:
             entry = self._sessions.get(sid)
             if entry is None:
-                return False
-            abs_exp, idle_exp = entry
-            if abs_exp <= now or idle_exp <= now:
+                return None
+            if entry["abs_exp"] <= now or entry["idle_exp"] <= now:
                 del self._sessions[sid]
-                return False
+                return _expired_result(sid, entry)
             if slide:
-                self._sessions[sid] = (abs_exp, now + idle_ttl)
-            return True
+                entry["idle_exp"] = min(entry["abs_exp"], now + idle_ttl)
+            return copy.deepcopy(_active_result(entry))
 
-    def revoke_session(self, sid: str) -> None:
+    def record_session_service(self, sid: str, service_id: str) -> None:
         with self._lock:
-            self._sessions.pop(sid, None)
+            entry = self._sessions.get(sid)
+            if entry is not None and service_id not in entry["services"]:
+                entry["services"].append(service_id)
+
+    def revoke_session(self, sid: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._sessions.pop(sid, None)
 
     def clear(self) -> None:
         with self._lock:
@@ -93,7 +127,7 @@ class RedisBackend:
         self.r = client
 
     def _guard(self, fn):
-        import redis  # impor lambat: paket hanya wajib bila REDIS_URL diisi
+        import redis
 
         try:
             return fn()
@@ -105,27 +139,45 @@ class RedisBackend:
         self._guard(lambda: self.r.set(f"code:{code}", json.dumps(payload), ex=ttl, nx=True))
 
     def consume_code(self, code: str) -> dict[str, Any] | None:
-        raw = self._guard(lambda: self.r.getdel(f"code:{code}"))  # atomik: sekali pakai antarreplika
+        raw = self._guard(lambda: self.r.getdel(f"code:{code}"))
         return json.loads(raw) if raw else None
 
-    def start_session(self, sid: str, abs_exp: float, idle_ttl: int) -> None:
-        ttl = max(1, min(idle_ttl, int(abs_exp - _now())))
-        self._guard(lambda: self.r.set(f"sess:{sid}", repr(abs_exp), ex=ttl))
+    def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
+        now = _now()
+        entry = _new_entry(user, abs_exp, idle_ttl, now)
+        ttl = max(1, int(min(entry["abs_exp"], entry["idle_exp"]) - now))
+        self._guard(lambda: self.r.set(f"sess:{sid}", json.dumps(entry), ex=ttl))
 
-    def touch_session(self, sid: str, idle_ttl: int, slide: bool = True) -> bool:
+    def get_session_state(self, sid: str, idle_ttl: int, slide: bool = False) -> dict[str, Any] | None:
         raw = self._guard(lambda: self.r.get(f"sess:{sid}"))
         if raw is None:
-            return False
-        remaining = float(raw) - _now()
-        if remaining <= 0:
+            return None
+        entry = json.loads(raw)
+        now = _now()
+        if entry["abs_exp"] <= now or entry["idle_exp"] <= now:
             self._guard(lambda: self.r.delete(f"sess:{sid}"))
-            return False
+            return _expired_result(sid, entry)
         if slide:
-            self._guard(lambda: self.r.expire(f"sess:{sid}", max(1, min(idle_ttl, int(remaining)))))
-        return True
+            entry["idle_exp"] = min(entry["abs_exp"], now + idle_ttl)
+            ttl = max(1, int(entry["idle_exp"] - now))
+            self._guard(lambda: self.r.set(f"sess:{sid}", json.dumps(entry), ex=ttl))
+        return _active_result(entry)
 
-    def revoke_session(self, sid: str) -> None:
-        self._guard(lambda: self.r.delete(f"sess:{sid}"))
+    def record_session_service(self, sid: str, service_id: str) -> None:
+        raw = self._guard(lambda: self.r.get(f"sess:{sid}"))
+        if raw is None:
+            return
+        entry = json.loads(raw)
+        if service_id in entry.get("services", []):
+            return
+        entry.setdefault("services", []).append(service_id)
+        remaining = int(min(entry["abs_exp"], entry["idle_exp"]) - _now())
+        if remaining > 0:
+            self._guard(lambda: self.r.set(f"sess:{sid}", json.dumps(entry), ex=remaining))
+
+    def revoke_session(self, sid: str) -> dict[str, Any] | None:
+        raw = self._guard(lambda: self.r.getdel(f"sess:{sid}"))
+        return json.loads(raw) if raw else None
 
     def clear(self) -> None:
         self._guard(lambda: self.r.flushdb())
@@ -167,9 +219,9 @@ def ping() -> None:
         be._guard(lambda: be.r.ping())
 
 
-# --------------------------------------------------------------------------- API publik (tidak berubah bagi pemanggil)
+# --------------------------------------------------------------------------- API publik
 def issue_code(payload: dict[str, Any], ttl: int) -> str:
-    code = secrets.token_urlsafe(32)  # 256 bit
+    code = secrets.token_urlsafe(32)
     _backend().issue_code(code, payload, ttl)
     return code
 
@@ -182,29 +234,39 @@ def consume_code(code: str) -> dict[str, Any] | None:
         return None
 
 
-def start_session(sid: str, abs_exp: float) -> None:
-    _backend().start_session(sid, abs_exp, get_settings().session_idle_ttl)
+def start_session(sid: str, user: dict[str, Any], abs_exp: float) -> None:
+    _backend().start_session(sid, user, abs_exp, get_settings().session_idle_ttl)
+
+
+def get_session_state(sid: str, *, slide: bool = False) -> dict[str, Any] | None:
+    try:
+        return _backend().get_session_state(sid, get_settings().session_idle_ttl, slide=slide)
+    except StoreUnavailable:
+        return None
+
+
+def record_session_service(sid: str, service_id: str) -> None:
+    try:
+        _backend().record_session_service(sid, service_id)
+    except StoreUnavailable:
+        log.warning("gagal mencatat layanan pada sesi")
 
 
 def touch_session(sid: str) -> bool:
-    """True bila sesi sah; sekaligus memperpanjang batas idle. Penyimpanan rusak => False (gagal tertutup)."""
-    try:
-        return _backend().touch_session(sid, get_settings().session_idle_ttl, slide=True)
-    except StoreUnavailable:
-        return False
+    """True bila sesi sah; sekaligus memperpanjang batas idle."""
+    st = get_session_state(sid, slide=True)
+    return bool(st and not st["expired"])
 
 
 def session_alive(sid: str) -> bool:
-    """Seperti touch_session tetapi tanpa memperpanjang idle (untuk pemeriksaan non-interaktif, mis. exchange)."""
-    try:
-        return _backend().touch_session(sid, get_settings().session_idle_ttl, slide=False)
-    except StoreUnavailable:
-        return False
+    """Seperti touch_session tetapi tanpa memperpanjang idle."""
+    st = get_session_state(sid, slide=False)
+    return bool(st and not st["expired"])
 
 
-def revoke_session(sid: str, expires_at: float | None = None) -> None:  # expires_at dipertahankan demi kompatibilitas
+def revoke_session(sid: str, expires_at: float | None = None) -> dict[str, Any] | None:
     try:
-        _backend().revoke_session(sid)
+        return _backend().revoke_session(sid)
     except StoreUnavailable:
         log.error("pencabutan sesi gagal: penyimpanan tidak tersedia")
         raise

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .config import get_settings
 from .security import safe_return_to
-from .services import SERVICES, Service
+from .services import SERVICES, Service, is_service_enabled
 from .tokens import TYP_WIDGET, sign_token
 
 WIDGET_TIMEOUT_S = 1.5  # kontrak 4.3
@@ -96,7 +96,11 @@ async def fetch_widget_cached(service: Service, user_id: str, token: str, client
 async def gather_widgets(user: dict[str, Any], client: httpx.AsyncClient) -> list[dict[str, Any]]:
     ttl = get_settings().handoff_ttl
     results = await asyncio.gather(
-        *(fetch_widget_cached(s, user["id"], sign_token(user, ttl, service=s.id, purpose=TYP_WIDGET), client) for s in SERVICES if s.widget),
+        *(
+            fetch_widget_cached(s, user["id"], sign_token(user, ttl, service=s.id, purpose=TYP_WIDGET), client)
+            for s in SERVICES
+            if s.widget and is_service_enabled(s.id)
+        ),
         return_exceptions=True,
     )
     return [r for r in results if isinstance(r, dict)]

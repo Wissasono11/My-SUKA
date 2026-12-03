@@ -8,4 +8,4 @@ COPY migrations ./migrations
 COPY scripts ./scripts
 USER identity
 EXPOSE 8100
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1", "--no-server-header"]
+CMD ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8100 --workers 1 --no-server-header"]

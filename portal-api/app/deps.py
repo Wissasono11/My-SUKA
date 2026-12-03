@@ -17,7 +17,7 @@ def http_client(request: Request) -> httpx.AsyncClient:
 
 def current_user(request: Request, s: Settings = Depends(settings_dep)) -> dict[str, Any]:
     token = request.cookies.get(s.session_cookie)
-    user = verify_token(token) if token else None
+    user = verify_token(token, slide=False) if token else None
     if not user:
         raise HTTPException(401, "unauthenticated", headers={"Cache-Control": "no-store"})
     return user

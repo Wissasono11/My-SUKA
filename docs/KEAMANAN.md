@@ -7,15 +7,15 @@ Dokumen ini memetakan temuan dari tiga analisis keamanan (audit 11 celah, checkl
 | Temuan | Status di kode | Perubahan |
 |---|---|---|
 | `private.pem` di repositori | Tidak ada berkas kunci di repo ini; kunci dibaca dari `SSO_PRIVATE_KEY_PEM` (produksi gagal cepat bila kosong) | `*.pem/*.key` masuk `.gitignore` dan `.dockerignore`; `npm run secrets:check` menggagalkan build bila ada kunci privat; JWKS mendukung rotasi (`SSO_RETIRED_JWKS`) |
-| JWT di URL `?token=` | **Diperbaiki** | `/launch` hanya mengirim kode sekali pakai (30 dtk); JWT ditukar server-ke-server lewat `POST /api/sso/exchange` (rahasia client per layanan, PKCE opsional). Mode lama hanya dengan `SSO_LEGACY_TOKEN_HANDOFF=1` |
-| Replay / TTL 24 jam | **Diperkuat** | Kode sekali pakai atomik, JWT serah-terima 60 dtk, `jti`, sesi portal 8 jam dengan `sid` yang dapat dicabut |
-| `aud` global | **Diperbaiki** | Sesi: `aud=mysuka-portal`, `typ=session`. Serah-terima/widget: `aud` = id layanan. Token serah-terima tidak lagi bisa dipakai sebagai cookie sesi portal (sebelumnya bisa, karena audience dan kunci sama) |
-| SLO / pencabutan sesi | **Diperbaiki** | Logout mencabut `sid` di server (cookie curian ikut mati, termasuk di portal-web lewat `/api/sso/session`) dan mengirim back-channel logout token ke layanan |
+| JWT di URL `?token=` | **Diperbaiki (Kontrak v1.1.0)** | `/launch` wajib Authorization Code + PKCE `S256` + `state` + `redirect_uri` exact-match (kode maks 30 dtk); JWT (`typ="mysuka_sso"`) ditukar server-ke-server lewat `POST /api/sso/exchange` (rahasia unik per layanan). Mode lama `?token=` dihapus |
+| Replay / TTL 24 jam | **Diperkuat** | Kode sekali pakai atomik (`GETDEL`), Handoff JWT maks 60 dtk, `jti`, sesi portal 8 jam / idle 30 mnt dengan peringatan 2 mnt dan `sid` yang dapat dicabut |
+| `aud` global | **Diperbaiki** | Sesi: `aud=mysuka-portal`, `typ=session`. Serah-terima: `aud` = `service_id`, `typ="mysuka_sso"`. Widget: `typ="mysuka_widget"` |
+| SLO / pencabutan sesi | **Diperbaiki** | Logout portal mencabut `sid` di server dan mengirim JWT `typ="mysuka_backchannel_logout"` dengan retry; microapp menyinkronkan sesi via `/api/sso/session/check` & `/activity`; `<superapp-navbar>` memakai **Kembali ke My-SUKA** (`auth_source=mysuka`) |
 | Open redirect logout | Tidak ada parameter `redirect` pada logout; `returnTo` login sudah divalidasi | Tidak perlu |
 | Same-Origin Policy / XSS lintas layanan | **SISKA dipisah** ke subdomain (host-only cookie, tanpa access log) | Caddyfile + `SISKA_PUBLIC_ORIGIN/HOST`. Layanan lain tetap di path (risiko lebih rendah) |
 | Sandbox PaaS | Repo ini hanya memproksi `/paas`; tidak ada kode sandbox | **Belum**: pratinjau/kontainer mahasiswa wajib di domain terpisah (mis. `*.sandbox.<domain>` dengan sertifikat wildcard), jangan di bawah origin portal |
-| Minimisasi data | Klaim SISKA sudah minimal (PPID) | Token widget kini hanya `id` + peran; `sid` per layanan agar sesi SISKA tak bisa dikorelasikan |
-| Log menyimpan token/kode | **Diperbaiki** | Caddy menyamarkan `code/token/state`, menghapus Cookie/Authorization, memotong IP; uvicorn access log disamarkan; `/siska` tidak dicatat |
+| Minimisasi data & `sub` UUID | `sub` memakai UUID `users.id` stabil di semua layanan; `profile` hanya memuat atribut kontrak; widget hanya `role` + `status`; pelapor anonim SISKA dipisah tanpa SSO |
+| Log menyimpan token/kode | **Diperbaiki** | Caddy (VPS & LAN) menyamarkan `code/token/state/logout_token/code_challenge`, menghapus Cookie/Authorization, memotong IP; uvicorn access log disamarkan; `/siska` tidak dicatat |
 | IP palsu lewat `X-Forwarded-For` | **Diperbaiki** | Rate limit memakai entri terakhir (ditulis proxy tepercaya), bukan entri kiri yang bisa dipalsukan |
 | Form password di portal | Tidak ada: login Google OIDC (PKCE, state, nonce) | Klaim ID token Google kini wajib `exp/iat/iss/aud/sub/email`; perbandingan `state` konstan-waktu |
 | IDOR widget | Identitas diambil dari sesi server, cache per `service:user_id`, SISKA tak pernah ditarik | Tidak perlu |
@@ -32,13 +32,15 @@ Dokumen ini memetakan temuan dari tiga analisis keamanan (audit 11 celah, checkl
 - **Redis**: kode otorisasi, revokasi sesi, dan rate limit di memori satu worker. Untuk replika ganda pindahkan `app/store.py` dan `app/security.py`.
 - **Pemisahan origin Archive/PaaS/lainnya**: pola Caddy untuk SISKA dapat disalin.
 
-## Kontrak exchange (ringkas)
+## Kontrak Exchange & Sesi (Kontrak v1.1.0)
 
-`GET /api/sso/launch?app=<id>[&code_challenge=<S256>&code_challenge_method=S256]` → `302 /<id>/sso-callback?code=<kode>`
+`GET /api/sso/launch?app=<id>&state=<state>&code_challenge=<S256>&code_challenge_method=S256&redirect_uri=<cb>` → `302 <cb>?code=<kode>&state=<state>` (atau `302 /<id>/sso-start` bila dipanggil dari beranda portal tanpa `state`/PKCE).
 
-`POST /api/sso/exchange` `{code, client_id, client_secret[, code_verifier]}` → `200 {token, token_type:"Bearer", expires_in}` | `400 invalid_grant` | `401 invalid_client` | `429 rate_limited`. Kode dibakar pada percobaan pertama yang melewati autentikasi client, termasuk bila dipakai layanan lain. Tebakan rahasia dibatasi 10 gagal/menit/IP.
+`POST /api/sso/exchange` `{grant_type:"authorization_code", client_id, client_secret, code, redirect_uri, code_verifier}` → `200 {token_type:"Bearer", access_token:"<JWT>", expires_in:60}` | `400 invalid_request`/`invalid_grant` | `401 invalid_client` | `403 access_denied` | `404 unknown_service` | `429 rate_limited`.
 
-Panduan sisi layanan: `docs/ADOPSI-MICROAPP.md` bagian 4.
+`POST /api/sso/session/check` & `POST /api/sso/session/activity` `{client_id, client_secret, sid, sub}` → sinkronisasi idle timeout lintas microapp.
+
+Panduan sisi layanan: `docs/KONTRAK-SSO-v1.1.0.md` dan `docs/ADOPSI-MICROAPP.md`.
 
 ## Langkah migrasi (urutan)
 

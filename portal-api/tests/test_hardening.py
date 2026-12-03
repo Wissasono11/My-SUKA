@@ -1,5 +1,5 @@
-"""Pengerasan keamanan: ENV aman-secara-bawaan, sesi allowlist + idle, Redis, kebijakan PKCE, rotasi rahasia,
-batas widget, log audit tanpa data pribadi, dan header API."""
+"""Pengerasan keamanan: ENV aman-secara-bawaan, sesi allowlist + idle non-sliding + sinkronisasi aktivitas, Redis,
+rotasi rahasia, batas widget, log audit tanpa data pribadi, dan header API."""
 import json
 import logging
 
@@ -10,18 +10,22 @@ import pytest
 from app import audit, security, store, widgets
 from app.config import get_settings
 from app.services import get_service
-from app.tokens import derive_user, sign_token
-from tests.conftest import GOOD_WIDGET, secret_of
+from app.tokens import decode_session, derive_user, sign_token
+from tests.conftest import GOOD_WIDGET, launch_with_pkce, secret_of
 
 
-def launch_code(client, app="sukaketemu", **params):
-    r = client.get("/api/sso/launch", params={"app": app, **params})
-    assert r.status_code == 302, r.text
-    return r.headers["location"].split("code=")[1]
-
-
-def exchange(client, code, app="sukaketemu", secret=None, **extra):
-    return client.post("/api/sso/exchange", json={"code": code, "client_id": app, "client_secret": secret or secret_of(app), **extra})
+def exchange(client, code, app="sukaketemu", secret=None, verifier="v" * 64, redirect_uri=None):
+    return client.post(
+        "/api/sso/exchange",
+        json={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": app,
+            "client_secret": secret or secret_of(app),
+            "redirect_uri": redirect_uri or f"https://mysuka.test/{app}/sso-callback",
+            "code_verifier": verifier,
+        },
+    )
 
 
 # ----------------------------------------------------------------------------- ENV aman-secara-bawaan
@@ -29,7 +33,7 @@ def test_env_kosong_atau_salah_eja_dianggap_produksi(monkeypatch):
     monkeypatch.delenv("ENV")
     s = get_settings()
     assert s.production and s.session_cookie == "__Host-mysuka_session" and s.oidc_cookie == "__Host-mysuka_oidc"
-    monkeypatch.setenv("ENV", "prod")  # salah eja => tetap ketat
+    monkeypatch.setenv("ENV", "prod")
     assert get_settings().production
     for ok in ("development", "test"):
         monkeypatch.setenv("ENV", ok)
@@ -63,26 +67,80 @@ def test_startup_produksi_menolak_http_dan_memperingatkan_tanpa_redis(monkeypatc
     assert any("REDIS_URL" in w for w in warnings)
 
 
-# ----------------------------------------------------------------------------- sesi: allowlist + idle + mutlak
+# ----------------------------------------------------------------------------- sesi: allowlist + idle non-sliding + mutlak
 def test_cookie_bertanda_tangan_sah_tetapi_tak_terdaftar_ditolak(client, user):
     token = sign_token(user, 3600)
-    store.reset()  # mis. restart / sesi dihapus: tanda tangan benar tidak cukup
+    store.reset()
     client.cookies.set("mysuka_session", token)
     assert client.get("/api/sso/session").status_code == 401
 
 
-def test_idle_timeout_dan_perpanjangan(client, session_cookie, monkeypatch):
+def test_polling_session_dan_check_tidak_memperpanjang_idle(client, session_cookie, user, monkeypatch):
     monkeypatch.setenv("SESSION_IDLE_SECONDS", "600")
-    client.cookies.update(session_cookie)
+    token = sign_token(user, 3600)
+    sid = decode_session(token)["sid"]
+    client.cookies.set("mysuka_session", token)
+
     t0 = store._now()
     monkeypatch.setattr(store, "_now", lambda: t0 + 500)
-    assert client.get("/api/sso/session").status_code == 200   # aktivitas memperpanjang idle
-    monkeypatch.setattr(store, "_now", lambda: t0 + 1000)
-    assert client.get("/api/sso/session").status_code == 200   # 500 dtk sejak aktivitas terakhir < 600
-    monkeypatch.setattr(store, "_now", lambda: t0 + 1700)       # 700 dtk diam > 600
+    r_poll = client.get("/api/sso/session")
+    assert r_poll.status_code == 200 and r_poll.json()["warn_before_seconds"] == 120
+    r_chk = client.post(
+        "/api/sso/session/check",
+        json={"client_id": "sukaketemu", "client_secret": secret_of("sukaketemu"), "sid": sid, "sub": user["id"]},
+    )
+    assert r_chk.status_code == 200 and r_chk.json()["active"] is True
+
+    # Polling pada t0+500 TIDAK memperpanjang idle -> pada t0+650 sesi harus mati!
+    monkeypatch.setattr(store, "_now", lambda: t0 + 650)
     assert client.get("/api/sso/session").status_code == 401
-    monkeypatch.setattr(store, "_now", lambda: t0 + 1710)
-    assert client.get("/api/sso/session").status_code == 401   # tidak hidup lagi
+    assert client.post(
+        "/api/sso/session/check",
+        json={"client_id": "sukaketemu", "client_secret": secret_of("sukaketemu"), "sid": sid, "sub": user["id"]},
+    ).json() == {"active": False}
+
+
+def test_keepalive_dan_activity_memperpanjang_idle_dan_picu_backchannel_saat_idle(client, user, monkeypatch):
+    monkeypatch.setenv("SESSION_IDLE_SECONDS", "600")
+    seen_bcl = []
+    monkeypatch.setenv("SUKAKETEMU_BACKCHANNEL_LOGOUT_URL", "https://sukaketemu.upstream/sukaketemu/api/backchannel-logout")
+
+    from app.deps import http_client
+    from app.main import app
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_bcl.append(req)
+        return httpx.Response(200)
+
+    app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    token = sign_token(user, 3600)
+    sid = decode_session(token)["sid"]
+    client.cookies.set("mysuka_session", token)
+    code, verifier, _, cb, _ = launch_with_pkce(client, {"mysuka_session": token}, "sukaketemu")
+    assert exchange(client, code, "sukaketemu", verifier=verifier, redirect_uri=cb).status_code == 200
+
+    t0 = store._now()
+    monkeypatch.setattr(store, "_now", lambda: t0 + 400)
+    act = client.post(
+        "/api/sso/session/activity",
+        json={"client_id": "sukaketemu", "client_secret": secret_of("sukaketemu"), "sid": sid, "sub": user["id"]},
+    )
+    assert act.status_code == 200 and act.json()["active"] is True and act.json()["idle_expires_at"] == int(t0 + 1000)
+
+    monkeypatch.setattr(store, "_now", lambda: t0 + 800)
+    ka = client.post("/api/sso/session/keepalive", headers={"origin": "https://mysuka.test"})
+    assert ka.status_code == 200 and ka.json()["idle_expires_at"] == int(t0 + 1400)
+
+    monkeypatch.setattr(store, "_now", lambda: t0 + 1450)
+    chk = client.post(
+        "/api/sso/session/check",
+        json={"client_id": "sukaketemu", "client_secret": secret_of("sukaketemu"), "sid": sid, "sub": user["id"]},
+    )
+    assert chk.status_code == 200 and chk.json() == {"active": False}
+    assert len(seen_bcl) == 1
+    bcl_payload = json.loads(seen_bcl[0].content.decode())
+    assert "logout_token" in bcl_payload
 
 
 def test_batas_mutlak_tidak_bisa_diperpanjang_oleh_aktivitas(client, user, monkeypatch):
@@ -91,7 +149,8 @@ def test_batas_mutlak_tidak_bisa_diperpanjang_oleh_aktivitas(client, user, monke
     t0 = store._now()
     for step in range(1, 10):
         monkeypatch.setattr(store, "_now", lambda step=step: t0 + step * 100)
-        assert client.get("/api/sso/session").status_code == 200
+        ka = client.post("/api/sso/session/keepalive", headers={"origin": "https://mysuka.test"})
+        assert ka.status_code == 200
     monkeypatch.setattr(store, "_now", lambda: t0 + 1001)
     assert client.get("/api/sso/session").status_code == 401
 
@@ -100,62 +159,33 @@ def test_logout_mencabut_sesi_cookie_curian_mati_dan_membersihkan_storage(client
     client.cookies.update(session_cookie)
     stolen = dict(session_cookie)
     r = client.post("/api/sso/logout", headers={"origin": "https://mysuka.test"})
-    assert 'storage' in r.headers["clear-site-data"]
+    assert "storage" in r.headers["clear-site-data"]
     client.cookies.clear()
     client.cookies.update(stolen)
     assert client.get("/api/sso/session").status_code == 401
 
 
 def test_exchange_ditolak_bila_sesi_berakhir_selama_kode_beredar(client, session_cookie):
-    client.cookies.update(session_cookie)
-    code = launch_code(client)
+    code, verifier, _, cb, _ = launch_with_pkce(client, session_cookie)
     client.post("/api/sso/logout", headers={"origin": "https://mysuka.test"})
     client.cookies.clear()
-    r = exchange(client, code)
-    assert r.status_code == 400 and r.json() == {"error": "invalid_grant"}
+    r = exchange(client, code, verifier=verifier, redirect_uri=cb)
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
 
 
-# ----------------------------------------------------------------------------- PKCE terkelola + rotasi rahasia
-def pkce_pair():
-    from app import google
-    verifier = google.random_token(48)
-    return verifier, google.pkce_challenge(verifier)
-
-
-def test_layanan_wajib_pkce_dialihkan_ke_sso_start(client, session_cookie, monkeypatch):
-    monkeypatch.setenv("SSO_PKCE_SERVICES", "siska")
-    client.cookies.update(session_cookie)
-    r = client.get("/api/sso/launch", params={"app": "siska"})
-    assert r.status_code == 302 and r.headers["location"] == "https://mysuka.test/siska/sso-start"
-    assert client.get("/api/sso/launch", params={"app": "paas"}).headers["location"].split("?")[0].endswith("/paas/sso-callback")
-
-
-def test_layanan_wajib_pkce_menerima_challenge_dan_menolak_exchange_tanpa_verifier(client, session_cookie, monkeypatch):
-    monkeypatch.setenv("SSO_PKCE_SERVICES", "siska")
-    client.cookies.update(session_cookie)
-    verifier, challenge = pkce_pair()
-    code = launch_code(client, "siska", code_challenge=challenge, code_challenge_method="S256")
-    assert exchange(client, code, "siska").status_code == 400  # tanpa verifier
-    code = launch_code(client, "siska", code_challenge=challenge, code_challenge_method="S256")
-    assert exchange(client, code, "siska", code_verifier=verifier).status_code == 200
-
-
-def test_kode_lama_tanpa_challenge_ditolak_setelah_pkce_diwajibkan(client, session_cookie, monkeypatch):
-    client.cookies.update(session_cookie)
-    code = launch_code(client, "siska")  # dikeluarkan saat PKCE belum wajib
-    monkeypatch.setenv("SSO_REQUIRE_PKCE", "1")
-    assert exchange(client, code, "siska").status_code == 400
-
-
+# ----------------------------------------------------------------------------- rotasi rahasia
 def test_rotasi_rahasia_client_dua_nilai_diterima(client, session_cookie, monkeypatch):
     nxt = "next-secret-".ljust(40, "n")
     monkeypatch.setenv("SSO_CLIENT_SECRET_SUKAKETEMU_NEXT", nxt)
-    client.cookies.update(session_cookie)
-    assert exchange(client, launch_code(client), secret=nxt).status_code == 200
-    assert exchange(client, launch_code(client)).status_code == 200  # rahasia lama masih sah selama tumpang-tindih
-    assert exchange(client, launch_code(client), secret="x" * 40).status_code == 401
-    monkeypatch.setenv("SSO_CLIENT_SECRET_SUKAKETEMU_NEXT", "pendek")  # < 32 karakter diabaikan
-    assert exchange(client, launch_code(client), secret="pendek").status_code == 401
+    c1, v1, _, cb1, _ = launch_with_pkce(client, session_cookie)
+    assert exchange(client, c1, secret=nxt, verifier=v1, redirect_uri=cb1).status_code == 200
+    c2, v2, _, cb2, _ = launch_with_pkce(client, session_cookie)
+    assert exchange(client, c2, verifier=v2, redirect_uri=cb2).status_code == 200
+    c3, v3, _, cb3, _ = launch_with_pkce(client, session_cookie)
+    assert exchange(client, c3, secret="x" * 40, verifier=v3, redirect_uri=cb3).status_code == 401
+    monkeypatch.setenv("SSO_CLIENT_SECRET_SUKAKETEMU_NEXT", "pendek")
+    c4, v4, _, cb4, _ = launch_with_pkce(client, session_cookie)
+    assert exchange(client, c4, secret="pendek", verifier=v4, redirect_uri=cb4).status_code == 401
 
 
 # ----------------------------------------------------------------------------- Redis (fakeredis)
@@ -170,8 +200,8 @@ def redis_env(monkeypatch):
 
 def test_redis_kode_sekali_pakai_dan_dibagi_antar_worker(redis_env):
     server, url = redis_env
-    code = store.issue_code({"user": {"id": "u"}, "sid": "s", "service": "paas", "challenge": None}, 30)
-    store.use_client(url, fakeredis.FakeRedis(server=server, decode_responses=True))  # "worker lain", server sama
+    code = store.issue_code({"user": {"id": "u"}, "sid": "s", "service": "paas", "challenge": "c"}, 30)
+    store.use_client(url, fakeredis.FakeRedis(server=server, decode_responses=True))
     assert store.consume_code(code)["service"] == "paas"
     assert store.consume_code(code) is None
 
@@ -179,10 +209,11 @@ def test_redis_kode_sekali_pakai_dan_dibagi_antar_worker(redis_env):
 def test_redis_sesi_dicabut_di_satu_worker_mati_di_semua(redis_env, user):
     server, url = redis_env
     token = sign_token(user, 3600)
-    from app.tokens import decode_session
     sid = decode_session(token)["sid"]
+    store.record_session_service(sid, "campusfix")
     store.use_client(url, fakeredis.FakeRedis(server=server, decode_responses=True))
-    store.revoke_session(sid)
+    revoked = store.revoke_session(sid)
+    assert revoked and revoked["services"] == ["campusfix"]
     assert decode_session(token) is None
 
 
@@ -207,7 +238,7 @@ def test_redis_mati_sesi_gagal_tertutup_dan_kode_ditolak(monkeypatch, user):
     assert store.consume_code("apa-saja") is None
     with pytest.raises(store.StoreUnavailable):
         store.issue_code({}, 30)
-    assert security.rate_limit("k", 1, 60)[0] is True  # turun ke penghitung memori, tidak membuka tanpa batas
+    assert security.rate_limit("k", 1, 60)[0] is True
     assert security.rate_limit("k", 1, 60)[0] is False
 
 
@@ -218,7 +249,8 @@ def test_launch_503_bila_penyimpanan_mati(client, session_cookie, monkeypatch):
         raise store.StoreUnavailable("down")
 
     monkeypatch.setattr(store, "issue_code", boom)
-    assert client.get("/api/sso/launch", params={"app": "paas"}).status_code == 503
+    r = client.get("/api/sso/launch", params={"app": "paas", "state": "state-12345678901234", "code_challenge": "a" * 43, "code_challenge_method": "S256"})
+    assert r.status_code == 503
 
 
 # ----------------------------------------------------------------------------- masukan dari IdP
@@ -229,7 +261,7 @@ def test_nama_dibersihkan_dan_foto_hanya_dari_google():
     assert "picture_url" not in derive_user("a@student.uin-suka.ac.id", "A", "https://evil.example/x.png")
     assert "picture_url" not in derive_user("a@student.uin-suka.ac.id", "A", "https://googleusercontent.com.evil.example/x")
     assert "picture_url" not in derive_user("a@student.uin-suka.ac.id", "A", "http://lh3.googleusercontent.com/x")
-    assert derive_user("zam@student.uin-suka.ac.id", "\u202e\x00")["name"] == "zam"  # nama kosong => bagian lokal email
+    assert derive_user("zam@student.uin-suka.ac.id", "\u202e\x00")["name"] == "zam"
 
 
 # ----------------------------------------------------------------------------- widget dari layanan tak tepercaya
@@ -255,7 +287,7 @@ async def test_widget_valid_lolos():
     {"action_url": "javascript:alert(1)"},
     {"action_url": "//evil.example/x"},
     {"action_url": "https://evil.example/"},
-    {"action_url": "/campusfix/dashboard"},          # tautan ke layanan lain
+    {"action_url": "/campusfix/dashboard"},
     {"action_url": "/sukaketemu\\..\\x"},
     {"active_count": -1},
 ])
@@ -273,7 +305,7 @@ async def test_widget_menolak_teks_terlalu_panjang_dan_terlalu_banyak_item():
 @pytest.mark.anyio
 async def test_widget_menolak_respons_raksasa():
     valid_but_huge = json.dumps({**GOOD_WIDGET, "pad": "a" * (widgets.MAX_BODY_BYTES + 10)}).encode()
-    assert await _fetch(GOOD_WIDGET) is not None  # kontrol: tanpa bantalan, payload yang sama lolos
+    assert await _fetch(GOOD_WIDGET) is not None
     assert await _fetch(valid_but_huge) is None
     assert await _fetch(b"[1,2,3]") is None
     assert await _fetch(b"bukan json") is None
@@ -282,10 +314,9 @@ async def test_widget_menolak_respons_raksasa():
 # ----------------------------------------------------------------------------- log audit
 def test_log_audit_tanpa_data_pribadi(client, session_cookie, user, caplog):
     caplog.set_level(logging.INFO, logger="mysuka.audit")
-    client.cookies.update(session_cookie)
-    code = launch_code(client)
-    exchange(client, code)
-    exchange(client, code)  # kode dipakai ulang
+    code, verifier, _, cb, _ = launch_with_pkce(client, session_cookie)
+    exchange(client, code, verifier=verifier, redirect_uri=cb)
+    exchange(client, code, verifier=verifier, redirect_uri=cb)
     exchange(client, "x" * 30, secret="salah" * 10)
     client.post("/api/sso/logout", headers={"origin": "https://mysuka.test"})
     lines = [json.loads(r.message) for r in caplog.records if r.name == "mysuka.audit"]

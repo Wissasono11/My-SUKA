@@ -1,64 +1,59 @@
-# Panduan adopsi untuk 5 layanan (±1 jam per tim)
+# Panduan Adopsi untuk 6 Layanan (Kontrak SSO v1.1.0)
 
-Urutan ini mengikuti Integration Contract v1.0. Setiap langkah bisa diuji sendiri.
+Panduan ini mengikuti **Kontrak SSO Final v1.1.0** (`docs/KONTRAK-SSO-v1.1.0.md`).
 
-## 1. Base path (kontrak 1.1)
-SukaKetemu `base: '/sukaketemu/'` (Vite + Express) · CampusFix `/campusfix/` · SISKA `basePath: '/siska'` · Archive `app.baseURL: '/archive/'` · PaaS `base: '/paas/'`.
-Cookie layanan wajib `Path=/<layanan>`; jangan memakai `Path=/`.
+## 1. Base Path & Origin (Kontrak § 1A, § 4)
+- **SISKA** (`siska`): base path `/siska`, origin terpisah `https://siska.mysuka.web.id`
+- **CampusFix** (`campusfix`): `/campusfix`
+- **SukaKetemu** (`sukaketemu`): `/sukaketemu`
+- **TERAS-SC** (`terassc`): `/terassc`
+- **Box Archive** (`archive`): `/archive`
+- **PaaS** (`paas`): `/paas`
 
-## 2. Design system (statis, tanpa runtime)
+Cookie sesi layanan wajib `HttpOnly; Secure; SameSite=Lax` tanpa atribut `Domain` (`__Host-` jika `Path=/`, atau `__Secure-<service>_` jika `Path=/<service>` pada satu origin).
+
+## 2. Design System
 Di `<head>`:
 ```html
 <link rel="preload" href="/assets/design/v1/tokens.css" as="style">
 <link rel="stylesheet" href="/assets/design/v1/tokens.css">
 ```
-Pakai variabel `--ms-*` (contoh `background: var(--ms-color-primary)`). Alias lama (`--green`, `--ss-primary`, …) masih tersedia agar CSS SISKA yang ada tetap jalan.
-Font: host sendiri `PlusJakartaSans-latin.woff2` (OFL) dengan `font-display: swap`; jangan memuat dari Google Fonts.
-Aturan emas: `#C59B27` hanya dekorasi. Teks emas di latar terang pakai `--ms-color-secondary-text-on-light`, di latar hijau pakai `--ms-color-secondary-text-on-dark`.
-Flutter: salin `design-system/dist/tokens.dart` lalu `theme: mySukaTheme()`.
+Gunakan variabel `--ms-*`. Font di-host lokal (`PlusJakartaSans-latin.woff2`).
 
-## 3. `<superapp-navbar>` (kontrak 3)
+## 3. `<superapp-navbar>` (Kontrak § 1A, § 8.2, § 9)
 ```html
 <script type="module" src="/assets/superapp-navbar.js" async></script>
-<superapp-navbar active-app="sukaketemu" theme="light" user-name="…" user-role="…"></superapp-navbar>
-<style>
-  body{padding-top:64px}
-  @media (max-width:767px){body{padding-top:56px}}
-  superapp-navbar:not(:defined){display:block;height:64px} /* cegah CLS sebelum skrip termuat */
-</style>
+<superapp-navbar
+  active-app="campusfix"
+  theme="light"
+  auth-source="mysuka"
+  portal-url="https://mysuka.web.id"
+  user-name="…"
+  user-role="…"
+></superapp-navbar>
 ```
-Hapus header global buatan sendiri (dilarang double navbar). Tangani `superapp:logout`:
-```js
-window.addEventListener('superapp:logout', () => {
-  localStorage.clear(); sessionStorage.clear();
-  fetch('/sukaketemu/api/logout', { method: 'POST', keepalive: true }); // keepalive: navigasi segera setelah event
-});
-```
+- Jika `auth-source="mysuka"`, navbar menampilkan **Kembali ke My-SUKA** menuju `https://mysuka.web.id/dashboard` tanpa memanggil `/api/sso/logout` dan tanpa menghapus sesi lokal.
+- Jika `auth-source="local"`, navbar menampilkan tombol **Logout** lokal (`POST /<service>/api/logout` atau atribut `local-logout-url`) tanpa menyentuh `/api/sso/logout`.
 
-## 4. Silent login `/sso-callback` (kontrak v1.1: authorization code, bukan token di URL)
-1. Portal mengalihkan ke `/<layanan>/sso-callback?code=<kode>`. Kode acak 256-bit, **sekali pakai, berlaku 30 detik**; ia bukan JWT dan tidak berisi identitas.
-2. Backend layanan (server-ke-server, **bukan** dari browser) menukarnya:
-   ```
-   POST https://<portal>/api/sso/exchange   Content-Type: application/json
-   {"code":"...","client_id":"<id-layanan>","client_secret":"<SSO_CLIENT_SECRET_...>"}   (+ "code_verifier" bila memakai PKCE)
-   -> 200 {"token":"<JWT>","token_type":"Bearer","expires_in":60}   | 400 invalid_grant | 401 invalid_client | 429
-   ```
-   `client_secret` hanya ada di backend (secret manager), tidak di bundel frontend dan tidak di repositori. PKCE opsional: mulai dari `GET /api/sso/launch?app=<id>&code_challenge=<S256>&code_challenge_method=S256`, kirim `code_verifier` saat exchange.
-3. Verifikasi JWT hasil exchange dengan `SSO_JWKS_URL` dan `SSO_ISSUER` dari environment (cache JWKS, segarkan saat `kid` tak dikenal): `alg=RS256`, `iss`, **`aud` = id layanan Anda** (mis. `sukaketemu`, bukan lagi `mysuka-microapps-ecosystem`), `exp`, `typ="handoff"`, `svc` = layanan Anda, `jti` (tolak yang sudah dipakai: `SET jti 1 NX EX 60`).
-   Contoh FastAPI: `jwt.decode(token, key, algorithms=["RS256"], issuer=SSO_ISSUER, audience="sukaketemu", options={"require": ["exp","jti","sid"]})`.
-4. Buat sesi lokal (cookie `HttpOnly; Secure; SameSite=Lax`, host-only, `Path=/`) dan simpan `sid` dari token bersama sesi itu, lalu redirect 303 ke halaman layanan.
-5. **Back-channel logout** (disarankan): sediakan `POST /<layanan>/api/backchannel-logout` yang menerima form `logout_token` (JWT RS256, `typ` header `logout+jwt`, `aud` = layanan Anda, klaim `events` berisi `http://schemas.openid.net/event/backchannel-logout`, `sid`). Setelah memverifikasi, akhiri semua sesi lokal ber-`sid` tersebut, jawab 200, dan beri tahu tim portal URL-nya (`<ID>_BACKCHANNEL_LOGOUT_URL`).
-Klaim `user` untuk SISKA hanya `id` dan `primary_role`; `sub` = `user.id` berupa id buram (`usr_…`). `sid` berbeda per layanan agar sesi SISKA tak dapat dikorelasikan dengan layanan lain. Lihat `docs/IDENTITAS-DAN-DATA-PENGGUNA.md` untuk tabel profil lokal.
-Express: `jose` → `jwtVerify(token, createRemoteJWKSet(new URL(JWKS_URL)), { issuer, audience: "<id>", algorithms: ["RS256"] })`. Supabase/Firebase: tukar klaim ke sesi masing-masing di backend.
+## 4. Alur Login Authorization Code + PKCE S256 (`microapp-kit/`)
+1. **Endpoint `/<service>/sso-start`**:
+   - Jika pengguna sudah punya sesi lokal aktif (`auth_source="mysuka"`) dan `CentralSessionSync.check_session` bernilai `True`, langsung redirect `302` ke `/<service>/dashboard`.
+   - Jika belum, buat transaksi PKCE + `state` (`new_login_transaction` / `newLoginTransaction`), simpan `{state, verifier, return_to}` pada cookie transaksi `HttpOnly` (TTL 300 detik), dan redirect ke `authorize_url` (`https://mysuka.web.id/api/sso/launch?app=<id>&state=...&code_challenge=...&code_challenge_method=S256&redirect_uri=...`).
+2. **Endpoint `/<service>/sso-callback`**:
+   - Validasi `state` secara waktu-konstan terhadap cookie transaksi (`verify_state`). Tolak `400` bila hilang/cocok tidak tepat.
+   - Tukar `code` di backend lewat `POST /api/sso/exchange` (`grant_type="authorization_code"`, `client_id`, `client_secret`, `code`, `redirect_uri`, `code_verifier`) — kode berlaku maks **30 detik**, sekali pakai.
+   - Respons `200`: `{"token_type": "Bearer", "access_token": "<jwt>", "expires_in": 60}`.
+   - Verifikasi Handoff JWT (`verify_handoff` / `verifyHandoff`): `alg == "RS256"`, `kid` dari JWKS, `iss`, `aud == <client_id>`, `typ == "mysuka_sso"`, `service_id == <client_id>`, `sub` UUID valid, `exp - iat <= 60`, `jti` anti-replay, dan `profile.status == "active"`.
+   - Lakukan JIT provisioning berdasarkan `sub` (Pola A/B di `docs/IDENTITAS-DAN-DATA-PENGGUNA.md`), buat sesi lokal baru (`auth_source="mysuka"`), ikat ke `SessionIndex`, hapus cookie transaksi, lalu redirect `303` ke `/<service>/dashboard`.
+3. **Sinkronisasi Idle Timeout & Back-Channel Logout**:
+   - Gunakan `CentralSessionSync.check_session(sid, sub)` (interval cache 60–300 dtk, non-sliding) dan `report_activity(sid, sub)` (throttled 1/menit/sid).
+   - Sediakan `POST /<service>/api/backchannel-logout` yang menerima `{"logout_token": "<jwt>"}` (atau form `logout_token=...`), memverifikasi `typ="mysuka_backchannel_logout"`, dan mencabut sesi lokal ber-`auth_source="mysuka"` terkait `sid`/`sub` secara idempoten.
 
-> **Gunakan `microapp-kit/`** (Python/Node) untuk bagian 4 dan 5: verifikasi `aud`/`typ`/`svc`/`jti`, exchange, dan back-channel logout sudah diimplementasikan dan diuji. Lalu jalankan `check-service.mjs` (lihat `docs/KEAMANAN-MICROAPP.md`).
+> Gunakan SDK di `microapp-kit/python/mysuka_sso.py` atau `microapp-kit/node/mysuka-sso.mjs` (referensi lengkap: `microapp-kit/python/example_fastapi.py`) dan uji menggunakan `microapp-kit/conformance/check-service.mjs`.
 
-## 5. Widget `GET /<layanan>/api/widget/summary` (kontrak 4)
-Bearer = JWT `typ="widget"`, `aud` = layanan Anda, klaim `user` hanya `id` dan `primary_role` (tanpa email/nama/NIM). Verifikasi seperti bagian 4 dan **pakai `user.id` dari token, abaikan parameter identitas dari klien** (anti-IDOR); balas < 1,5 detik, format JSON baku. **SISKA tidak membuat endpoint ini.**
+## 5. Widget `GET /<layanan>/api/widget/summary`
+Bearer = JWT `typ="mysuka_widget"`, `aud` = `<service_id>`, `service_id` = `<service_id>`, `profile` berisi `{role, status}`. Identitas diambil dari `sub` token. SISKA dan TERAS-SC tidak menyediakan endpoint widget ini.
 
-## 6. Syarat skor 100 per layanan
-Skor Lighthouse dinilai per URL publik layanan, bukan oleh portal. Minimal: `<title>` + `meta description` unik, `lang="id"`, `viewport`, label form, alt gambar, kontras sesuai token, bundel JS awal kecil (route splitting), gambar AVIF/WebP berdimensi, tanpa error console. Jalankan `lhci` terhadap halaman publik masing-masing.
-Halaman di balik login tidak ikut dinilai; beri `noindex` pada halaman itu. Landing publik SISKA boleh terindeks (tanpa data laporan), sisanya `noindex`.
-
-## 7. Khusus SISKA
-SISKA dilayani dari origin terpisah (`SISKA_PUBLIC_HOST`, cookie host-only) dan akses ke sana tidak dicatat edge. Pasang juga sendiri di aplikasi: `Cache-Control: no-store`, `X-Frame-Options: DENY` (atau `frame-ancestors 'none'`), `Referrer-Policy: same-origin`. Portal membuang cookie sesinya sebelum meneruskan request ke `/siska`, dan tidak pernah menarik widget SISKA.
+## 6. Khusus SISKA
+- Origin terpisah (`https://siska.mysuka.web.id`), cookie host-only, tanpa access log di Caddy, `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`.
+- Pelapor anonim mandiri tidak melalui SSO; pengguna terautentikasi memakai UUID `sub` My-SUKA.

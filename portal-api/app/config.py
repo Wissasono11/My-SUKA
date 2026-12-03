@@ -2,6 +2,7 @@
 import os
 from dataclasses import dataclass
 
+from .services import is_service_enabled
 
 NON_PRODUCTION_ENVS = ("development", "test")
 
@@ -27,16 +28,13 @@ class Settings:
     admin_emails: list[str]
     dev_login: bool
     cookie_name: str | None
-    identity_secret: str | None
-    privacy_services: list[str]
     allowed_origins: list[str]
     code_ttl: int
-    legacy_token_handoff: bool
     trust_proxy: bool
     session_idle_ttl: int
+    session_warn_seconds: int
+    clock_skew_seconds: int
     redis_url: str | None
-    require_pkce: bool
-    pkce_services: list[str]
     identity_api_url: str | None
     identity_api_key: str | None
 
@@ -78,7 +76,7 @@ def get_settings() -> Settings:
         key_id=e.get("SSO_KEY_ID", "mysuka-superapp-key-2026-v1"),
         private_pem=pem.replace("\\n", "\n") if pem else None,
         session_ttl=int(e.get("SESSION_TTL_SECONDS", 8 * 3600)),
-        handoff_ttl=max(10, min(int(e.get("HANDOFF_TTL_SECONDS", 60)), 120)),  # token serah-terima: 10-120 dtk
+        handoff_ttl=max(10, min(int(e.get("HANDOFF_TTL_SECONDS", 60)), 60)),  # maks 60 dtk (Kontrak § 5.6)
         google_client_id=e.get("GOOGLE_CLIENT_ID") or None,
         google_client_secret=e.get("GOOGLE_CLIENT_SECRET") or None,
         google_hosted_domain=e.get("GOOGLE_HOSTED_DOMAIN") or None,
@@ -87,16 +85,13 @@ def get_settings() -> Settings:
         admin_emails=_csv("ADMIN_EMAILS", ""),
         dev_login=e.get("DEV_LOGIN") == "1",
         cookie_name=e.get("SESSION_COOKIE_NAME") or None,
-        identity_secret=e.get("IDENTITY_HMAC_SECRET") or None,
-        privacy_services=_csv("PRIVACY_SERVICES", "siska"),
         allowed_origins=[o.rstrip("/") for o in _csv("ALLOWED_ORIGINS", "")],
-        code_ttl=max(5, min(int(e.get("SSO_CODE_TTL_SECONDS", 30)), 60)),  # kode otorisasi sekali pakai: 5-60 dtk
-        legacy_token_handoff=e.get("SSO_LEGACY_TOKEN_HANDOFF") == "1",
+        code_ttl=max(5, min(int(e.get("SSO_CODE_TTL_SECONDS", 30)), 30)),  # maks 30 dtk (Kontrak § 5.6)
         trust_proxy=e.get("TRUST_PROXY", "1") != "0",
-        session_idle_ttl=max(60, int(e.get("SESSION_IDLE_SECONDS", 1800))),  # sesi mati bila tak aktif selama ini
+        session_idle_ttl=max(60, int(e.get("SESSION_IDLE_SECONDS", 1800))),
+        session_warn_seconds=max(10, int(e.get("SESSION_WARN_SECONDS", 120))),
+        clock_skew_seconds=max(0, min(int(e.get("SSO_CLOCK_SKEW_SECONDS", 30)), 30)),
         redis_url=(e.get("REDIS_URL") or "").strip() or None,
-        require_pkce=e.get("SSO_REQUIRE_PKCE") == "1",
-        pkce_services=_csv("SSO_PKCE_SERVICES", ""),
         identity_api_url=(e.get("IDENTITY_API_URL") or "").rstrip("/") or None,
         identity_api_key=(e.get("IDENTITY_API_KEY") or "").strip() or None,
     )
@@ -120,15 +115,8 @@ def client_secret(service_id: str) -> str | None:
     return v[0] if v else None
 
 
-def pkce_required(s: Settings, service_id: str) -> bool:
-    """PKCE wajib untuk layanan di SSO_PKCE_SERVICES (mis. siska), atau semua layanan bila SSO_REQUIRE_PKCE=1.
-    Layanan yang belum memulai alur sendiri (launch dari portal tanpa code_challenge) dialihkan ke
-    <layanan>/sso-start agar layanan itu membuat verifier-nya sendiri. Opt-in: layanan harus menyediakan /sso-start."""
-    return s.require_pkce or service_id in s.pkce_services
-
-
 def public_origin(service_id: str) -> str:
-    """Origin publik khusus layanan (isolasi Same-Origin, mis. https://siska.mysuka.portal.ac.id). Kosong = origin portal."""
+    """Origin publik khusus layanan (isolasi Same-Origin, mis. https://siska.mysuka.web.id). Kosong = origin portal."""
     return (os.environ.get(f"{service_id.upper()}_PUBLIC_ORIGIN") or "").strip().rstrip("/")
 
 
@@ -137,10 +125,17 @@ def backchannel_logout_url(service_id: str) -> str:
 
 
 def validate_startup(s: Settings, service_ids: list[str]) -> list[str]:
-    """Gagal cepat untuk salah-konfigurasi berbahaya di produksi; kembalikan daftar peringatan non-fatal."""
+    """Gagal cepat untuk salah-konfigurasi berbahaya di produksi dan duplikasi client_secret; kembalikan peringatan non-fatal."""
     from urllib.parse import urlparse
+
     warnings: list[str] = []
+    seen_secrets: dict[str, str] = {}
     for sid in service_ids:
+        for sec in client_secrets(sid):
+            owner = seen_secrets.get(sec)
+            if owner and owner != sid:
+                raise RuntimeError("SSO_CLIENT_SECRET tidak boleh sama antar-layanan")
+            seen_secrets[sec] = sid
         origin = public_origin(sid)
         if origin:
             u = urlparse(origin)
@@ -149,10 +144,8 @@ def validate_startup(s: Settings, service_ids: list[str]) -> list[str]:
         url = backchannel_logout_url(sid)
         if url and s.production and urlparse(url).scheme != "https":
             raise RuntimeError(f"{sid.upper()}_BACKCHANNEL_LOGOUT_URL wajib https di produksi")
-        if s.production and not s.legacy_token_handoff and not client_secrets(sid):
+        if s.production and is_service_enabled(sid) and not client_secrets(sid):
             warnings.append(f"SSO_CLIENT_SECRET_{sid.upper()} belum diisi (min. 32 karakter): launch ke layanan ini ditolak")
-    if s.legacy_token_handoff and s.production:
-        warnings.append("SSO_LEGACY_TOKEN_HANDOFF=1 di produksi: token masih dikirim lewat URL (tidak disarankan)")
     if s.production:
         if not s.identity_api_url or not s.identity_api_key or len(s.identity_api_key) < 32:
             raise RuntimeError("IDENTITY_API_URL dan IDENTITY_API_KEY (min. 32 karakter) wajib di produksi")

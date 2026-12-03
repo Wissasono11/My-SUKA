@@ -3,43 +3,59 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from . import store
 from .config import get_settings, validate_startup
 from .deps import current_user, http_client
-from .identity import identity_secret
 from .keys import load_jwks, load_keys
 from .logging_utils import install as install_log_redaction
-from . import store
-from .routes_sso import router as sso_router
+from .routes_sso import oauth_error, router as sso_router
 from .services import SERVICES
 from .widgets import gather_widgets
+
+_OAUTH_VALIDATION_PATHS = {
+    "/api/sso/exchange",
+    "/api/sso/session/check",
+    "/api/sso/session/activity",
+}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_keys()  # gagal cepat bila kunci produksi tidak valid
-    identity_secret()  # gagal cepat bila IDENTITY_HMAC_SECRET kosong di produksi
     load_jwks()  # gagal cepat bila SSO_RETIRED_JWKS salah/memuat kunci privat
-    store.ping()  # gagal cepat bila REDIS_URL diisi tetapi tidak terjangkau (jangan jalan setengah-aman)
+    store.ping()  # gagal cepat bila REDIS_URL diisi tetapi tidak terjangkau
     for warning in validate_startup(get_settings(), [sv.id for sv in SERVICES]):
         logging.getLogger("mysuka.config").warning(warning)
     app.state.http = httpx.AsyncClient(
-        timeout=httpx.Timeout(5.0, connect=1.0), limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+        timeout=httpx.Timeout(5.0, connect=1.0),
+        limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
         follow_redirects=False,
     )
     yield
     await app.state.http.aclose()
 
 
-install_log_redaction()  # query string (kode OIDC/state/token) tidak boleh tercatat di access log
+install_log_redaction()
 _prod = get_settings().production
 app = FastAPI(
-    title="MySuka Portal API", lifespan=lifespan,
-    docs_url=None if _prod else "/api/docs", redoc_url=None, openapi_url=None if _prod else "/api/openapi.json",
+    title="MySuka Portal API",
+    lifespan=lifespan,
+    docs_url=None if _prod else "/api/docs",
+    redoc_url=None,
+    openapi_url=None if _prod else "/api/openapi.json",
 )
 app.include_router(sso_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    if request.url.path in _OAUTH_VALIDATION_PATHS:
+        return oauth_error("invalid_request", "Required parameter is missing or malformed.", 400)
+    return JSONResponse({"detail": exc.errors()}, status_code=422)
 
 
 @app.middleware("http")
@@ -50,7 +66,6 @@ async def security_headers(request, call_next):
     resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    # API tidak menyajikan HTML/skrip: kebijakan paling ketat. (Dokumentasi /api/docs hanya ada di dev dan butuh CDN.)
     if not request.url.path.startswith("/api/docs"):
         resp.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
     if get_settings().production:

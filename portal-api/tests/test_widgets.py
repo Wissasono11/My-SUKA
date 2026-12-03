@@ -12,8 +12,9 @@ def make(handler):
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-def test_lima_layanan_sesuai_kontrak():
-    assert [s.id for s in SERVICES] == ["sukaketemu", "campusfix", "siska", "archive", "paas", "terassc"]
+def test_enam_layanan_sesuai_kontrak():
+    assert [s.id for s in SERVICES] == ["siska", "campusfix", "sukaketemu", "terassc", "archive", "paas"]
+    assert [s.name for s in SERVICES] == ["SISKA", "CampusFix", "SukaKetemu", "TERAS-SC", "Box Archive", "PaaS"]
 
 
 def test_siska_tidak_pernah_ditarik():
