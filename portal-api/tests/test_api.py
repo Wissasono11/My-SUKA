@@ -202,6 +202,48 @@ def test_launch_terassc_berhasil(client, session_cookie):
     assert cb == "https://mysuka.test/terassc/sso-callback" and code and state
 
 
+def _issue_known_captcha(client, monkeypatch, code="AB23C"):
+    from app import captcha
+    seq = iter(code)
+    monkeypatch.setattr(captcha.secrets, "choice", lambda _alpha: next(seq))
+    r = client.get("/api/sso/captcha")
+    assert r.status_code == 200
+    return r.json()["captcha_id"], code
+
+
+def test_captcha_endpoint_renders_png_bd9aa3_with_180s_ttl(client):
+    import base64
+    import zlib
+    from app import captcha
+
+    r = client.get("/api/sso/captcha")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    body = r.json()
+    assert body["expires_in"] == 180 and len(body["captcha_id"]) >= 20
+    assert body["image"].startswith("data:image/png;base64,")
+    png_bytes = base64.b64decode(body["image"].split(",", 1)[1])
+    assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    # Pastikan piksel berwarna mendekati/sama #bd9aa3 (189, 154, 163) tergambar pada buffer PNG
+    assert captcha.CAPTCHA_COLOR == (189, 154, 163)
+    idat_start = png_bytes.index(b"IDAT") + 4
+    idat_len = int.from_bytes(png_bytes[idat_start - 8 : idat_start - 4], "big")
+    raw_rgb = zlib.decompress(png_bytes[idat_start : idat_start + idat_len])
+    assert bytes((189, 154, 163)) in raw_rgb
+
+
+def test_captcha_single_use_case_insensitive_and_180s_expiry(client, monkeypatch):
+    from app import captcha, store
+
+    cid, code = _issue_known_captcha(client, monkeypatch, "K7M4P")
+    assert captcha.verify_captcha(cid, code.lower()) is True
+    assert captcha.verify_captcha(cid, code) is False  # sekali pakai
+
+    cid2, code2 = _issue_known_captcha(client, monkeypatch, "W8N3Q")
+    t0 = store._now()
+    monkeypatch.setattr(store, "_now", lambda: t0 + 181)
+    assert captcha.verify_captcha(cid2, code2) is False
+
+
 def test_password_login_sets_http_only_portal_session(client, monkeypatch):
     from app.deps import http_client
     from app.main import app
@@ -221,10 +263,11 @@ def test_password_login_sets_http_only_portal_session(client, monkeypatch):
 
     mock = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     app.dependency_overrides[http_client] = lambda: mock
+    cid, code = _issue_known_captcha(client, monkeypatch)
     response = client.post(
         "/api/sso/password",
         headers={"origin": "https://mysuka.test"},
-        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": cid, "captcha_answer": code.lower()},
     )
     assert response.status_code == 200 and response.json() == {"success": True}
     cookie = response.headers["set-cookie"]
@@ -235,11 +278,38 @@ def test_password_login_sets_http_only_portal_session(client, monkeypatch):
     assert session["user"]["identity_source"] == "central_identity_directory"
 
 
+def test_password_login_rejects_wrong_or_expired_captcha_before_identity_api(client, monkeypatch):
+    from app.deps import http_client
+    from app.main import app
+
+    called = []
+    monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
+    monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
+    app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda req: called.append(req) or httpx.Response(200))
+    )
+    cid, code = _issue_known_captcha(client, monkeypatch)
+    bad = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://mysuka.test"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": cid, "captcha_answer": "WRONG"},
+    )
+    assert bad.status_code == 400 and bad.json()["error"] == "invalid_captcha"
+    assert called == []
+    # CAPTCHA hangus setelah 1 percobaan gagal meskipun jawaban benar dicoba ulang
+    replay = client.post(
+        "/api/sso/password",
+        headers={"origin": "https://mysuka.test"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": cid, "captcha_answer": code},
+    )
+    assert replay.status_code == 400 and replay.json()["error"] == "invalid_captcha"
+
+
 def test_password_login_rejects_cross_origin(client):
     response = client.post(
         "/api/sso/password",
         headers={"origin": "https://attacker.example"},
-        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": "x" * 24, "captcha_answer": "AB23C"},
     )
     assert response.status_code == 403
 
@@ -251,17 +321,19 @@ def test_password_login_invalid_credentials_and_inactive_403(client, monkeypatch
     monkeypatch.setenv("IDENTITY_API_URL", "http://identity-api:8100")
     monkeypatch.setenv("IDENTITY_API_KEY", "k" * 64)
     app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(401)))
+    cid1, code1 = _issue_known_captcha(client, monkeypatch)
     response = client.post(
         "/api/sso/password",
         headers={"origin": "https://mysuka.test"},
-        json={"identifier": "DUMMY-MAH-00001", "password": "wrong-password"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "wrong-password", "captcha_id": cid1, "captcha_answer": code1},
     )
     assert response.status_code == 401 and response.json()["error"] == "invalid_credentials"
 
     app.dependency_overrides[http_client] = lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
+    cid2, code2 = _issue_known_captcha(client, monkeypatch)
     inactive = client.post(
         "/api/sso/password",
         headers={"origin": "https://mysuka.test"},
-        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": cid2, "captcha_answer": code2},
     )
     assert inactive.status_code == 403 and inactive.json()["error"] == "access_denied"

@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from . import audit, google, store
+from . import audit, captcha, google, store
 from .config import Settings, backchannel_logout_url, client_secrets
 from .deps import http_client, settings_dep
 from .identity_client import (
@@ -62,6 +62,28 @@ def _redirect(url: str, status: int = 307) -> RedirectResponse:
 class PasswordLoginRequest(BaseModel):
     identifier: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=256)
+    captcha_id: str = Field(min_length=16, max_length=128)
+    captcha_answer: str = Field(min_length=1, max_length=16)
+
+
+@router.get("/captcha")
+async def get_captcha(request: Request):
+    """Terbitkan gambar Distorted Text CAPTCHA (#bd9aa3) dengan masa berlaku 180 detik."""
+    ip = client_ip(request)
+    ok, retry = rate_limit(f"captcha:{ip}", 30, 60)
+    if not ok:
+        audit.event("rate_limited", reason="captcha", ip=audit.mask_ip(ip))
+        return oauth_error(
+            "rate_limited",
+            "Too many CAPTCHA requests.",
+            429,
+            {"Retry-After": str(max(1, retry))},
+        )
+    try:
+        challenge = captcha.create_captcha(captcha.CAPTCHA_TTL_SECONDS)
+    except store.StoreUnavailable:
+        return oauth_error("unavailable", "CAPTCHA store is temporarily unavailable.", 503)
+    return JSONResponse(challenge, headers={**NO_STORE, "Pragma": "no-cache"})
 
 
 @router.post("/password")
@@ -69,7 +91,7 @@ async def password_login(
     payload: PasswordLoginRequest, request: Request,
     s: Settings = Depends(settings_dep), client: httpx.AsyncClient = Depends(http_client),
 ):
-    """Login password melalui direktori pusat; hanya cookie sesi HttpOnly yang dikembalikan ke browser."""
+    """Login password melalui direktori pusat; wajib lolos verifikasi CAPTCHA."""
     ip = client_ip(request)
     if not is_same_origin(request, s.base_url, s.allowed_origins, allow_loopback=not s.production):
         return oauth_error("forbidden", "Cross-origin password login is not permitted.", 403)
@@ -86,6 +108,9 @@ async def password_login(
             429,
             {"Retry-After": str(max(1, retry))},
         )
+    if not captcha.verify_captcha(payload.captcha_id, payload.captcha_answer):
+        audit.event("login_denied", reason="captcha_invalid", ip=audit.mask_ip(ip))
+        return oauth_error("invalid_captcha", "CAPTCHA is invalid or expired.", 400)
     try:
         user = await authenticate_user(s, client, identifier, payload.password)
     except InvalidCredentials:

@@ -73,16 +73,16 @@ class MemoryBackend:
         while len(table) >= MAX_ENTRIES:
             del table[next(iter(table))]
 
-    def issue_code(self, code: str, payload: dict[str, Any], ttl: int) -> None:
+    def issue_code(self, code: str, payload: dict[str, Any], ttl: int, ns: str = "code") -> None:
         now = _now()
         with self._lock:
             if len(self._codes) >= MAX_ENTRIES:
                 self._prune(self._codes, now, lambda v: v[0])
-            self._codes[code] = (now + ttl, payload)
+            self._codes[f"{ns}:{code}"] = (now + ttl, payload)
 
-    def consume_code(self, code: str) -> dict[str, Any] | None:
+    def consume_code(self, code: str, ns: str = "code") -> dict[str, Any] | None:
         with self._lock:
-            entry = self._codes.pop(code, None)
+            entry = self._codes.pop(f"{ns}:{code}", None)
         return entry[1] if entry is not None and entry[0] > _now() else None
 
     def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
@@ -135,11 +135,11 @@ class RedisBackend:
             log.error("redis gagal: %s", type(exc).__name__)
             raise StoreUnavailable(type(exc).__name__) from exc
 
-    def issue_code(self, code: str, payload: dict[str, Any], ttl: int) -> None:
-        self._guard(lambda: self.r.set(f"code:{code}", json.dumps(payload), ex=ttl, nx=True))
+    def issue_code(self, code: str, payload: dict[str, Any], ttl: int, ns: str = "code") -> None:
+        self._guard(lambda: self.r.set(f"{ns}:{code}", json.dumps(payload), ex=ttl, nx=True))
 
-    def consume_code(self, code: str) -> dict[str, Any] | None:
-        raw = self._guard(lambda: self.r.getdel(f"code:{code}"))
+    def consume_code(self, code: str, ns: str = "code") -> dict[str, Any] | None:
+        raw = self._guard(lambda: self.r.getdel(f"{ns}:{code}"))
         return json.loads(raw) if raw else None
 
     def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
@@ -230,6 +230,17 @@ def consume_code(code: str) -> dict[str, Any] | None:
     """Atomik dan sekali pakai: kode langsung dihapus, berhasil atau tidak. Penyimpanan rusak => None (tolak)."""
     try:
         return _backend().consume_code(code)
+    except StoreUnavailable:
+        return None
+
+
+def issue_captcha(captcha_id: str, payload: dict[str, Any], ttl: int) -> None:
+    _backend().issue_code(captcha_id, payload, ttl, ns="cap")
+
+
+def consume_captcha(captcha_id: str) -> dict[str, Any] | None:
+    try:
+        return _backend().consume_code(captcha_id, ns="cap")
     except StoreUnavailable:
         return None
 

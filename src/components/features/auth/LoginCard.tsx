@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Eye, EyeOff, Lock, User } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, User } from "lucide-react";
 import LoginField from "@/components/features/auth/LoginField";
 
 interface LoginCardProps {
@@ -13,6 +13,7 @@ interface LoginCardProps {
 interface FieldErrors {
   identifier?: string;
   password?: string;
+  captcha?: string;
 }
 
 function validateIdentifier(value: string): string | undefined {
@@ -25,26 +26,71 @@ function validatePassword(value: string): string | undefined {
   return undefined;
 }
 
+function validateCaptcha(value: string): string | undefined {
+  if (!value.trim()) return "Masukkan kode CAPTCHA pada gambar.";
+  return undefined;
+}
+
 export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: LoginCardProps) {
   const router = useRouter();
   const id = useId();
   const headingId = `${id}-heading`;
   const identifierId = `${id}-identifier`;
   const passwordId = `${id}-password`;
+  const captchaInputId = `${id}-captcha`;
   const toggleWarningId = `${id}-toggle-warn`;
   const rememberId = `${id}-remember`;
 
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const captchaRef = useRef<HTMLInputElement>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [captchaId, setCaptchaId] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [captchaExpiresAt, setCaptchaExpiresAt] = useState(0);
+  const [captchaLoading, setCaptchaLoading] = useState(true);
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [dirty, setDirty] = useState({ identifier: false, password: false });
+  const [dirty, setDirty] = useState({ identifier: false, password: false, captcha: false });
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const refreshCaptcha = useCallback(async () => {
+    setCaptchaLoading(true);
+    try {
+      const res = await fetch("/api/sso/captcha", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setCaptchaId("");
+        setCaptchaImage("");
+        setCaptchaExpiresAt(0);
+        return;
+      }
+      const data = (await res.json()) as { captcha_id?: string; image?: string; expires_in?: number };
+      if (data.captcha_id && data.image) {
+        setCaptchaId(data.captcha_id);
+        setCaptchaImage(data.image);
+        setCaptchaExpiresAt(Date.now() + Number(data.expires_in ?? 180) * 1000);
+      }
+    } catch {
+      setCaptchaId("");
+      setCaptchaImage("");
+      setCaptchaExpiresAt(0);
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCaptcha();
+  }, [refreshCaptcha]);
 
   function handleIdentifierChange(value: string) {
     setIdentifier(value);
@@ -64,11 +110,25 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
     if (serverError) setServerError("");
   }
 
-  function handleBlur(field: "identifier" | "password") {
+  function handleCaptchaChange(value: string) {
+    setCaptchaAnswer(value);
+    setDirty((prev) => ({ ...prev, captcha: true }));
+    if (errors.captcha && !validateCaptcha(value)) {
+      setErrors((prev) => ({ ...prev, captcha: undefined }));
+    }
+    if (serverError) setServerError("");
+  }
+
+  function handleBlur(field: "identifier" | "password" | "captcha") {
     if (!dirty[field]) return;
     setErrors((prev) => ({
       ...prev,
-      [field]: field === "identifier" ? validateIdentifier(identifier) : validatePassword(password),
+      [field]:
+        field === "identifier"
+          ? validateIdentifier(identifier)
+          : field === "password"
+            ? validatePassword(password)
+            : validateCaptcha(captchaAnswer),
     }));
   }
 
@@ -78,6 +138,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
     const nextErrors: FieldErrors = {
       identifier: validateIdentifier(identifier),
       password: validatePassword(password),
+      captcha: validateCaptcha(captchaAnswer),
     };
     setErrors(nextErrors);
 
@@ -89,6 +150,17 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
       passwordRef.current?.focus();
       return;
     }
+    if (nextErrors.captcha) {
+      captchaRef.current?.focus();
+      return;
+    }
+    if (!captchaId || (captchaExpiresAt > 0 && Date.now() >= captchaExpiresAt)) {
+      setErrors((prev) => ({ ...prev, captcha: "CAPTCHA kedaluwarsa (180 detik). Silakan ketik kode baru." }));
+      setCaptchaAnswer("");
+      await refreshCaptcha();
+      captchaRef.current?.focus();
+      return;
+    }
 
     setSubmitting(true);
     setServerError("");
@@ -98,11 +170,17 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
-        body: JSON.stringify({ identifier: identifier.trim(), password }),
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+          captcha_id: captchaId,
+          captcha_answer: captchaAnswer.trim(),
+        }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         const messages: Record<string, string> = {
+          invalid_captcha: "Kode CAPTCHA tidak sesuai atau sudah kedaluwarsa. Silakan coba lagi.",
           invalid_credentials: "NIM/NIP, email, atau kata sandi tidak sesuai, atau akun tidak aktif.",
           access_denied: "Akun kampus Anda tidak aktif atau ditangguhkan. Hubungi administrator.",
           rate_limited: "Terlalu banyak percobaan login. Silakan coba kembali beberapa saat lagi.",
@@ -110,9 +188,12 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
           unavailable: "Sesi tidak dapat dibuat saat ini. Silakan coba lagi.",
         };
         setServerError(messages[result.error] ?? "Login gagal. Silakan periksa kembali data Anda.");
+        setCaptchaAnswer("");
+        await refreshCaptcha();
         return;
       }
       setPassword("");
+      setCaptchaAnswer("");
       router.replace(returnTo);
       router.refresh();
     } catch {
@@ -173,7 +254,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
           name="password"
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
-          enterKeyHint="done"
+          enterKeyHint="next"
           value={password}
           onChange={(e) => handlePasswordChange(e.target.value)}
           onBlur={() => handleBlur("password")}
@@ -204,6 +285,63 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
             </>
           }
         />
+
+        {/* CAPTCHA Distorted Text (#bd9aa3, TTL 180 detik) */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex h-[64px] w-[200px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-brand-primary-soft bg-[#fbf9fa]">
+              {captchaImage && !captchaLoading ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={captchaImage}
+                  alt="Gambar CAPTCHA berisi karakter terdistorsi"
+                  width={200}
+                  height={64}
+                  className="block h-[64px] w-[200px] select-none"
+                />
+              ) : (
+                <span className="text-xs text-ink-muted">Memuat CAPTCHA...</span>
+              )}
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCaptchaAnswer("");
+                  void refreshCaptcha();
+                }}
+                disabled={captchaLoading}
+                aria-label="Muat ulang gambar CAPTCHA"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+              >
+                <RefreshCw className={`size-3.5 ${captchaLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+                <span>Muat Ulang</span>
+              </button>
+              <span className="text-[11px] text-ink-muted">Berlaku 180 detik</span>
+            </div>
+          </div>
+
+          <LoginField
+            id={captchaInputId}
+            label="Kode CAPTCHA"
+            inputRef={captchaRef}
+            name="captcha_answer"
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            enterKeyHint="done"
+            maxLength={16}
+            value={captchaAnswer}
+            onChange={(e) => handleCaptchaChange(e.target.value)}
+            onBlur={() => handleBlur("captcha")}
+            error={errors.captcha}
+            placeholder="Ketik karakter pada gambar"
+            icon={<ShieldCheck className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />}
+          />
+        </div>
 
         {/* Ingat saya */}
         <div className="pt-1">
