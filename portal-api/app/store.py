@@ -85,6 +85,17 @@ class MemoryBackend:
             entry = self._codes.pop(f"{ns}:{code}", None)
         return entry[1] if entry is not None and entry[0] > _now() else None
 
+    def peek_code(self, code: str, ns: str = "code") -> dict[str, Any] | None:
+        now = _now()
+        with self._lock:
+            entry = self._codes.get(f"{ns}:{code}")
+            if entry is None:
+                return None
+            if entry[0] <= now:
+                del self._codes[f"{ns}:{code}"]
+                return None
+            return entry[1]
+
     def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
         now = _now()
         with self._lock:
@@ -140,6 +151,10 @@ class RedisBackend:
 
     def consume_code(self, code: str, ns: str = "code") -> dict[str, Any] | None:
         raw = self._guard(lambda: self.r.getdel(f"{ns}:{code}"))
+        return json.loads(raw) if raw else None
+
+    def peek_code(self, code: str, ns: str = "code") -> dict[str, Any] | None:
+        raw = self._guard(lambda: self.r.get(f"{ns}:{code}"))
         return json.loads(raw) if raw else None
 
     def start_session(self, sid: str, user: dict[str, Any], abs_exp: float, idle_ttl: int) -> None:
@@ -241,6 +256,13 @@ def issue_captcha(captcha_id: str, payload: dict[str, Any], ttl: int) -> None:
 def consume_captcha(captcha_id: str) -> dict[str, Any] | None:
     try:
         return _backend().consume_code(captcha_id, ns="cap")
+    except StoreUnavailable:
+        return None
+
+
+def peek_captcha(captcha_id: str) -> dict[str, Any] | None:
+    try:
+        return _backend().peek_code(captcha_id, ns="cap")
     except StoreUnavailable:
         return None
 

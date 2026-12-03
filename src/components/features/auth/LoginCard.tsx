@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, User } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, User, Volume2 } from "lucide-react";
 import LoginField from "@/components/features/auth/LoginField";
 
 interface LoginCardProps {
@@ -44,6 +44,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const captchaRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -52,6 +53,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const [captchaImage, setCaptchaImage] = useState("");
   const [captchaExpiresAt, setCaptchaExpiresAt] = useState(0);
   const [captchaLoading, setCaptchaLoading] = useState(true);
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -59,7 +61,17 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setAudioPlaying(false);
+  }, []);
+
   const refreshCaptcha = useCallback(async () => {
+    stopAudio();
     setCaptchaLoading(true);
     try {
       const res = await fetch("/api/sso/captcha", {
@@ -86,11 +98,29 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
     } finally {
       setCaptchaLoading(false);
     }
-  }, []);
+  }, [stopAudio]);
 
   useEffect(() => {
     void refreshCaptcha();
   }, [refreshCaptcha]);
+
+  function handlePlayAudio() {
+    if (!captchaId || captchaLoading) return;
+    if (captchaExpiresAt > 0 && Date.now() >= captchaExpiresAt) {
+      setErrors((prev) => ({ ...prev, captcha: "CAPTCHA kedaluwarsa (180 detik). Silakan muat ulang." }));
+      setCaptchaAnswer("");
+      void refreshCaptcha();
+      return;
+    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    stopAudio();
+    audio.src = `/api/sso/captcha/audio?captcha_id=${encodeURIComponent(captchaId)}&t=${Date.now()}`;
+    setAudioPlaying(true);
+    void audio.play().catch(() => {
+      setAudioPlaying(false);
+    });
+  }
 
   function handleIdentifierChange(value: string) {
     setIdentifier(value);
@@ -303,21 +333,43 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
                 <span className="text-xs text-ink-muted">Memuat CAPTCHA...</span>
               )}
             </div>
-            <div className="flex flex-col items-end gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setCaptchaAnswer("");
+            <div className="flex flex-col items-end gap-1.5">
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={handlePlayAudio}
+                  disabled={!captchaId || captchaLoading}
+                  aria-label="Putar suara CAPTCHA"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+                >
+                  <Volume2 className="size-3.5" aria-hidden="true" />
+                  <span>{audioPlaying ? "Memutar..." : "Putar Suara"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCaptchaAnswer("");
+                    void refreshCaptcha();
+                  }}
+                  disabled={captchaLoading}
+                  aria-label="Muat ulang gambar CAPTCHA"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
+                >
+                  <RefreshCw className={`size-3.5 ${captchaLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+                  <span>Muat Ulang</span>
+                </button>
+              </div>
+              <span className="text-[11px] text-ink-muted">Berlaku 180 detik</span>
+              <audio
+                ref={audioRef}
+                preload="none"
+                onEnded={() => setAudioPlaying(false)}
+                onError={() => {
+                  setAudioPlaying(false);
                   void refreshCaptcha();
                 }}
-                disabled={captchaLoading}
-                aria-label="Muat ulang gambar CAPTCHA"
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
-              >
-                <RefreshCw className={`size-3.5 ${captchaLoading ? "animate-spin" : ""}`} aria-hidden="true" />
-                <span>Muat Ulang</span>
-              </button>
-              <span className="text-[11px] text-ink-muted">Berlaku 180 detik</span>
+                className="sr-only"
+              />
             </div>
           </div>
 

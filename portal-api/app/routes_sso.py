@@ -86,6 +86,30 @@ async def get_captcha(request: Request):
     return JSONResponse(challenge, headers={**NO_STORE, "Pragma": "no-cache"})
 
 
+@router.get("/captcha/audio")
+async def get_captcha_audio(captcha_id: str, request: Request):
+    """Putar suara ejaan CAPTCHA (WAV 16 kHz mono) tanpa menghanguskan tantangan aktif."""
+    ip = client_ip(request)
+    ok, retry = rate_limit(f"captcha-audio:{ip}", 30, 60)
+    if not ok:
+        audit.event("rate_limited", reason="captcha_audio", ip=audit.mask_ip(ip))
+        return oauth_error(
+            "rate_limited",
+            "Too many CAPTCHA audio requests.",
+            429,
+            {"Retry-After": str(max(1, retry))},
+        )
+    if not (16 <= len(captcha_id) <= 128):
+        return oauth_error("invalid_captcha", "Invalid captcha_id.", 400)
+    try:
+        wav = captcha.get_captcha_audio(captcha_id)
+    except store.StoreUnavailable:
+        return oauth_error("unavailable", "CAPTCHA store is temporarily unavailable.", 503)
+    if wav is None:
+        return oauth_error("invalid_captcha", "CAPTCHA is invalid or expired.", 404)
+    return Response(content=wav, media_type="audio/wav", headers={**NO_STORE, "Pragma": "no-cache"})
+
+
 @router.post("/password")
 async def password_login(
     payload: PasswordLoginRequest, request: Request,

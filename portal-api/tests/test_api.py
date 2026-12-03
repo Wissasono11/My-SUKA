@@ -244,6 +244,31 @@ def test_captcha_single_use_case_insensitive_and_180s_expiry(client, monkeypatch
     assert captcha.verify_captcha(cid2, code2) is False
 
 
+def test_captcha_audio_returns_wav_without_consuming_captcha(client, monkeypatch):
+    import io
+    import wave
+    from app import store
+
+    cid, code = _issue_known_captcha(client, monkeypatch, "2A7MZ")
+    r = client.get("/api/sso/captcha/audio", params={"captcha_id": cid})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/wav"
+    assert r.headers["cache-control"] == "no-store"
+    assert r.content.startswith(b"RIFF") and b"WAVE" in r.content[:16]
+    with wave.open(io.BytesIO(r.content), "rb") as wf:
+        assert wf.getnchannels() == 1 and wf.getframerate() == 16000 and wf.getnframes() > 8000
+
+    # Audio masih dapat diputar ulang dan CAPTCHA tetap bisa diverifikasi (tidak hangus oleh audio)
+    from app import captcha
+    assert captcha.verify_captcha(cid, code) is True
+    assert client.get("/api/sso/captcha/audio", params={"captcha_id": cid}).status_code == 404
+
+    cid2, _ = _issue_known_captcha(client, monkeypatch, "9B3HP")
+    t0 = store._now()
+    monkeypatch.setattr(store, "_now", lambda: t0 + 181)
+    assert client.get("/api/sso/captcha/audio", params={"captcha_id": cid2}).status_code == 404
+
+
 def test_password_login_sets_http_only_portal_session(client, monkeypatch):
     from app.deps import http_client
     from app.main import app

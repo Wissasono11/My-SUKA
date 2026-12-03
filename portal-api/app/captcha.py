@@ -8,9 +8,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import math
 import secrets
 import struct
+import wave
 import zlib
 from typing import Final
 
@@ -184,17 +186,121 @@ def _hash_answer(captcha_id: str, answer: str) -> str:
     return hashlib.sha256(f"{captcha_id}:{answer.strip().upper()}".encode()).hexdigest()
 
 
+_SAMPLE_RATE: Final[int] = 16000
+_VOWELS: Final[dict[str, tuple[float, float, float]]] = {
+    "a": (730.0, 1090.0, 2440.0),
+    "e": (530.0, 1840.0, 2480.0),
+    "i": (270.0, 2290.0, 3010.0),
+    "o": (570.0, 840.0, 2410.0),
+    "u": (300.0, 870.0, 2240.0),
+    "@": (500.0, 1500.0, 2500.0),
+}
+_PHONEME_WORD: Final[dict[str, tuple[str, ...]]] = {
+    "2": ("d", "u", "a"),
+    "3": ("t", "i", "g", "a"),
+    "4": ("@", "m", "p", "a", "t"),
+    "5": ("l", "i", "m", "a"),
+    "6": ("@", "n", "a", "m"),
+    "7": ("t", "u", "j", "u", "h"),
+    "8": ("d", "@", "l", "a", "p", "a", "n"),
+    "9": ("s", "@", "m", "b", "i", "l", "a", "n"),
+    "A": ("a",), "B": ("b", "e"), "C": ("c", "e"), "D": ("d", "e"),
+    "E": ("e",), "F": ("e", "f"), "G": ("g", "e"), "H": ("h", "a"),
+    "J": ("j", "e"), "K": ("k", "a"), "L": ("e", "l"), "M": ("e", "m"),
+    "N": ("e", "n"), "P": ("p", "e"), "Q": ("k", "i"), "R": ("e", "r"),
+    "S": ("e", "s"), "T": ("t", "e"), "U": ("u",), "V": ("v", "e"),
+    "W": ("w", "e"), "X": ("e", "k", "s"), "Y": ("y", "e"), "Z": ("z", "e", "t"),
+}
+_CONSONANT_STYLE: Final[dict[str, tuple[float, float, float, float]]] = {
+    # (dur_s, voiced_ratio, noise_freq_hz, noise_amp)
+    "b": (0.055, 0.55, 450.0, 0.16), "d": (0.055, 0.55, 1800.0, 0.18), "g": (0.060, 0.50, 1200.0, 0.16),
+    "p": (0.060, 0.0, 600.0, 0.24), "t": (0.060, 0.0, 2600.0, 0.26), "k": (0.065, 0.0, 1500.0, 0.24),
+    "c": (0.070, 0.15, 2900.0, 0.28), "j": (0.070, 0.55, 2400.0, 0.22),
+    "f": (0.095, 0.0, 3400.0, 0.22), "s": (0.110, 0.0, 4400.0, 0.30), "z": (0.100, 0.50, 3800.0, 0.22),
+    "h": (0.075, 0.0, 1400.0, 0.22),
+    "m": (0.080, 1.0, 280.0, 0.03), "n": (0.080, 1.0, 320.0, 0.03),
+    "l": (0.075, 1.0, 420.0, 0.04), "r": (0.080, 1.0, 480.0, 0.07),
+    "w": (0.075, 1.0, 350.0, 0.04), "y": (0.075, 1.0, 500.0, 0.04),
+}
+
+
+def _synth_phoneme(ph: str, f0: float) -> list[float]:
+    if ph in _VOWELS:
+        f1, f2, f3 = _VOWELS[ph]
+        n = int(_SAMPLE_RATE * 0.145)
+        out: list[float] = []
+        for i in range(n):
+            t = i / _SAMPLE_RATE
+            env = math.sin(math.pi * i / n) ** 0.45
+            pitch = f0 * (1.0 - 0.06 * (i / n))
+            s = (
+                0.55 * math.sin(math.tau * f1 * t) * (0.6 + 0.4 * math.sin(math.tau * pitch * t))
+                + 0.30 * math.sin(math.tau * f2 * t) * (0.5 + 0.5 * math.sin(math.tau * pitch * t))
+                + 0.15 * math.sin(math.tau * f3 * t)
+                + 0.45 * math.sin(math.tau * pitch * t)
+            )
+            out.append(s * env * 0.55)
+        return out
+
+    dur, voiced, freq, n_amp = _CONSONANT_STYLE[ph]
+    n = int(_SAMPLE_RATE * dur)
+    out = []
+    for i in range(n):
+        t = i / _SAMPLE_RATE
+        env = math.sin(math.pi * i / n) ** 0.6
+        rand_u = (secrets.randbelow(2000) - 1000) / 1000.0
+        tone = math.sin(math.tau * f0 * t) * voiced
+        frication = (0.6 * math.sin(math.tau * freq * t) + 0.4 * rand_u) * n_amp
+        out.append((tone * 0.35 + frication) * env)
+    return out
+
+
+def render_captcha_wav(text: str) -> bytes:
+    """Render audio WAV 16 kHz mono berisi ejaan karakter CAPTCHA dengan variasi pitch dan noise latar."""
+    samples: list[float] = [0.0] * int(_SAMPLE_RATE * 0.15)
+    for ch in text.upper():
+        phonemes = _PHONEME_WORD.get(ch, ())
+        f0 = _rand_float(138.0, 166.0)
+        for ph in phonemes:
+            samples.extend(_synth_phoneme(ph, f0))
+        samples.extend([0.0] * int(_SAMPLE_RATE * 0.24))
+
+    pcm = bytearray()
+    for s in samples:
+        noise = ((secrets.randbelow(200) - 100) / 100.0) * 0.012
+        val = max(-1.0, min(1.0, s + noise))
+        pcm.extend(struct.pack("<h", int(val * 32767)))
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(_SAMPLE_RATE)
+        wf.writeframes(bytes(pcm))
+    return buf.getvalue()
+
+
 def create_captcha(ttl: int = CAPTCHA_TTL_SECONDS) -> dict[str, object]:
-    """Terbitkan tantangan CAPTCHA baru berumur 180 detik; jawaban hanya disimpan sebagai hash di server."""
+    """Terbitkan tantangan CAPTCHA baru berumur 180 detik; kode disimpan aman di server untuk verifikasi & audio."""
     code = "".join(secrets.choice(CAPTCHA_ALPHABET) for _ in range(CAPTCHA_LENGTH))
     captcha_id = secrets.token_urlsafe(24)
-    store.issue_captcha(captcha_id, {"hash": _hash_answer(captcha_id, code)}, ttl)
+    store.issue_captcha(captcha_id, {"hash": _hash_answer(captcha_id, code), "code": code}, ttl)
     png_b64 = base64.b64encode(render_captcha_png(code)).decode("ascii")
     return {
         "captcha_id": captcha_id,
         "image": f"data:image/png;base64,{png_b64}",
         "expires_in": ttl,
     }
+
+
+def get_captcha_audio(captcha_id: str) -> bytes | None:
+    """Bangkitkan audio WAV untuk captcha_id yang masih aktif tanpa menghanguskannya."""
+    if not captcha_id:
+        return None
+    entry = store.peek_captcha(captcha_id)
+    if not entry or not isinstance(entry.get("code"), str):
+        return None
+    return render_captcha_wav(entry["code"])
 
 
 def verify_captcha(captcha_id: str, answer: str) -> bool:
