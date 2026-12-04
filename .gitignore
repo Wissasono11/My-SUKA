@@ -30,3 +30,6 @@ backups/
 *.sql.gz
 # reports
 reports
+
+# planning
+planning
