@@ -3,6 +3,7 @@ import type { InputHTMLAttributes, ReactNode, RefObject } from "react";
 interface LoginFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   id: string;
   label: string;
+  hideLabel?: boolean;
   icon: ReactNode;
   error?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -12,6 +13,7 @@ interface LoginFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "i
 export default function LoginField({
   id,
   label,
+  hideLabel = false,
   icon,
   error,
   inputRef,
@@ -23,9 +25,11 @@ export default function LoginField({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-semibold leading-5 text-ink">
-        {label}
-      </label>
+      {!hideLabel && (
+        <label htmlFor={id} className="text-sm font-semibold leading-5 text-ink">
+          {label}
+        </label>
+      )}
       <div
         className={`flex items-center gap-2 rounded-[8px] border bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors focus-within:ring-2 focus-within:ring-focus/30 ${
           error

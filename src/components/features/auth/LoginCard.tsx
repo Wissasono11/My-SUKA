@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, User, Volume2 } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Lock, User } from "lucide-react";
+import CaptchaField, { type CaptchaChallenge } from "@/components/features/auth/CaptchaField";
 import LoginField from "@/components/features/auth/LoginField";
 
 interface LoginCardProps {
@@ -44,16 +45,12 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const captchaRef = useRef<HTMLInputElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [captchaAnswer, setCaptchaAnswer] = useState("");
-  const [captchaId, setCaptchaId] = useState("");
-  const [captchaImage, setCaptchaImage] = useState("");
-  const [captchaExpiresAt, setCaptchaExpiresAt] = useState(0);
-  const [captchaLoading, setCaptchaLoading] = useState(true);
-  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [captchaChallenge, setCaptchaChallenge] = useState<CaptchaChallenge>({ id: "", expiresAt: 0 });
+  const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -61,66 +58,10 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const stopAudio = useCallback(() => {
-    const audio = audioRef.current;
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-    setAudioPlaying(false);
+  const handleCaptchaExpired = useCallback(() => {
+    setErrors((prev) => ({ ...prev, captcha: "CAPTCHA kedaluwarsa (180 detik). Silakan muat ulang." }));
+    setCaptchaAnswer("");
   }, []);
-
-  const refreshCaptcha = useCallback(async () => {
-    stopAudio();
-    setCaptchaLoading(true);
-    try {
-      const res = await fetch("/api/sso/captcha", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        setCaptchaId("");
-        setCaptchaImage("");
-        setCaptchaExpiresAt(0);
-        return;
-      }
-      const data = (await res.json()) as { captcha_id?: string; image?: string; expires_in?: number };
-      if (data.captcha_id && data.image) {
-        setCaptchaId(data.captcha_id);
-        setCaptchaImage(data.image);
-        setCaptchaExpiresAt(Date.now() + Number(data.expires_in ?? 180) * 1000);
-      }
-    } catch {
-      setCaptchaId("");
-      setCaptchaImage("");
-      setCaptchaExpiresAt(0);
-    } finally {
-      setCaptchaLoading(false);
-    }
-  }, [stopAudio]);
-
-  useEffect(() => {
-    void refreshCaptcha();
-  }, [refreshCaptcha]);
-
-  function handlePlayAudio() {
-    if (!captchaId || captchaLoading) return;
-    if (captchaExpiresAt > 0 && Date.now() >= captchaExpiresAt) {
-      setErrors((prev) => ({ ...prev, captcha: "CAPTCHA kedaluwarsa (180 detik). Silakan muat ulang." }));
-      setCaptchaAnswer("");
-      void refreshCaptcha();
-      return;
-    }
-    const audio = audioRef.current;
-    if (!audio) return;
-    stopAudio();
-    audio.src = `/api/sso/captcha/audio?captcha_id=${encodeURIComponent(captchaId)}&t=${Date.now()}`;
-    setAudioPlaying(true);
-    void audio.play().catch(() => {
-      setAudioPlaying(false);
-    });
-  }
 
   function handleIdentifierChange(value: string) {
     setIdentifier(value);
@@ -184,10 +125,10 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
       captchaRef.current?.focus();
       return;
     }
-    if (!captchaId || (captchaExpiresAt > 0 && Date.now() >= captchaExpiresAt)) {
+    if (!captchaChallenge.id || (captchaChallenge.expiresAt > 0 && Date.now() >= captchaChallenge.expiresAt)) {
       setErrors((prev) => ({ ...prev, captcha: "CAPTCHA kedaluwarsa (180 detik). Silakan ketik kode baru." }));
       setCaptchaAnswer("");
-      await refreshCaptcha();
+      setCaptchaRefreshKey((prev) => prev + 1);
       captchaRef.current?.focus();
       return;
     }
@@ -203,7 +144,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
         body: JSON.stringify({
           identifier: identifier.trim(),
           password,
-          captcha_id: captchaId,
+          captcha_id: captchaChallenge.id,
           captcha_answer: captchaAnswer.trim(),
         }),
       });
@@ -219,7 +160,7 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
         };
         setServerError(messages[result.error] ?? "Login gagal. Silakan periksa kembali data Anda.");
         setCaptchaAnswer("");
-        await refreshCaptcha();
+        setCaptchaRefreshKey((prev) => prev + 1);
         return;
       }
       setPassword("");
@@ -316,84 +257,17 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
           }
         />
 
-        {/* CAPTCHA Distorted Text (#bd9aa3, TTL 180 detik) */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex h-[64px] w-[200px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-brand-primary-soft bg-[#fbf9fa]">
-              {captchaImage && !captchaLoading ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={captchaImage}
-                  alt="Gambar CAPTCHA berisi karakter terdistorsi"
-                  width={200}
-                  height={64}
-                  className="block h-[64px] w-[200px] select-none"
-                />
-              ) : (
-                <span className="text-xs text-ink-muted">Memuat CAPTCHA...</span>
-              )}
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <div className="flex flex-wrap justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={handlePlayAudio}
-                  disabled={!captchaId || captchaLoading}
-                  aria-label="Putar suara CAPTCHA"
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
-                >
-                  <Volume2 className="size-3.5" aria-hidden="true" />
-                  <span>{audioPlaying ? "Memutar..." : "Putar Suara"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCaptchaAnswer("");
-                    void refreshCaptcha();
-                  }}
-                  disabled={captchaLoading}
-                  aria-label="Muat ulang gambar CAPTCHA"
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-brand-primary-soft bg-surface px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:border-brand-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60"
-                >
-                  <RefreshCw className={`size-3.5 ${captchaLoading ? "animate-spin" : ""}`} aria-hidden="true" />
-                  <span>Muat Ulang</span>
-                </button>
-              </div>
-              <span className="text-[11px] text-ink-muted">Berlaku 180 detik</span>
-              <audio
-                ref={audioRef}
-                preload="none"
-                onEnded={() => setAudioPlaying(false)}
-                onError={() => {
-                  setAudioPlaying(false);
-                  void refreshCaptcha();
-                }}
-                className="sr-only"
-              />
-            </div>
-          </div>
-
-          <LoginField
-            id={captchaInputId}
-            label="Kode CAPTCHA"
-            inputRef={captchaRef}
-            name="captcha_answer"
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            enterKeyHint="done"
-            maxLength={16}
-            value={captchaAnswer}
-            onChange={(e) => handleCaptchaChange(e.target.value)}
-            onBlur={() => handleBlur("captcha")}
-            error={errors.captcha}
-            placeholder="Ketik karakter pada gambar"
-            icon={<ShieldCheck className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />}
-          />
-        </div>
+        <CaptchaField
+          id={captchaInputId}
+          inputRef={captchaRef}
+          value={captchaAnswer}
+          error={errors.captcha}
+          refreshKey={captchaRefreshKey}
+          onChange={handleCaptchaChange}
+          onBlur={() => handleBlur("captcha")}
+          onChallengeChange={setCaptchaChallenge}
+          onExpired={handleCaptchaExpired}
+        />
 
         {/* Ingat saya */}
         <div className="pt-1">
