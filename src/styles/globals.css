@@ -155,3 +155,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sileo toast di atas navbar sticky (z-50) dengan bayangan agar terbaca di latar terang & hero hijau. */
+[data-sileo-viewport] {
+  z-index: 110;
+}
+
+[data-sileo-svg] {
+  filter: drop-shadow(0 8px 24px rgba(20, 38, 27, 0.18));
+}

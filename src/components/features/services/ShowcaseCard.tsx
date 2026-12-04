@@ -1,5 +1,9 @@
+"use client";
+
 import type { CSSProperties } from "react";
+import { Loader2 } from "lucide-react";
 import ServiceIllustration from "@/components/features/services/ServiceIllustration";
+import { useServiceLaunch } from "@/hooks/useServiceLaunch";
 import type { Service } from "@/constants/services";
 
 interface ShowcaseCardProps {
@@ -81,6 +85,9 @@ export default function ShowcaseCard({
   isActive,
   onSelect,
 }: ShowcaseCardProps) {
+  const { status, isLaunching, statusLabel, handleActiveClick, handleUnavailableClick } =
+    useServiceLaunch(service, isActive);
+
   const absOffset = Math.abs(offset);
   const isVisible = absOffset <= 2.25;
   const theme = isActive ? CARD_THEMES.active : CARD_THEMES.inactive;
@@ -158,21 +165,56 @@ export default function ShowcaseCard({
             className={`block h-px w-full transition-colors ${MOTION_TRANSITION} ${theme.divider}`}
           />
           {isActive ? (
-            <a
-              className={`relative inline-flex w-full items-center text-[10px] font-bold leading-[13px] no-underline transition-colors after:absolute after:-inset-x-6 after:-top-3 after:-bottom-6 after:content-[''] md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
-              href={`/api/sso/launch?app=${service.id}`}
-            >
-              <span>
-                {service.name}
-                <span className="sr-only"> (masuk otomatis)</span>
-              </span>
-            </a>
+            service.enabled ? (
+              <a
+                className={`relative inline-flex w-full items-center gap-1.5 text-[10px] font-bold leading-[13px] no-underline transition-colors after:absolute after:-inset-x-6 after:-top-3 after:-bottom-6 after:content-[''] md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${isLaunching ? "cursor-progress opacity-85" : ""} ${theme.label}`}
+                href={`/api/sso/launch?app=${service.id}`}
+                onClick={handleActiveClick}
+                aria-busy={isLaunching || undefined}
+              >
+                {isLaunching ? (
+                  <>
+                    <Loader2
+                      className="size-3.5 shrink-0 animate-spin motion-reduce:hidden"
+                      strokeWidth={2.25}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {status === "slow"
+                        ? `Masih mengalihkan ke ${service.name}...`
+                        : `Membuka ${service.name}...`}
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    {service.name}
+                    <span className="sr-only"> (masuk otomatis)</span>
+                  </span>
+                )}
+              </a>
+            ) : (
+              <button
+                type="button"
+                data-carousel-controls="true"
+                onClick={handleUnavailableClick}
+                className={`relative inline-flex w-full cursor-pointer items-center border-0 bg-transparent p-0 text-left text-[10px] font-bold leading-[13px] transition-colors after:absolute after:-inset-x-6 after:-top-3 after:-bottom-6 after:content-[''] md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
+              >
+                <span>
+                  {service.name}
+                  <span className="sr-only"> (belum tersedia)</span>
+                </span>
+              </button>
+            )
           ) : (
             <span className={`w-full text-[10px] font-bold leading-[13px] transition-colors md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} ${theme.label}`}>
               {service.name}
             </span>
           )}
         </div>
+
+        <span className="sr-only" aria-live="polite">
+          {isActive ? statusLabel : ""}
+        </span>
 
         {!isActive && (
           <button

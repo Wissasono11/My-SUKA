@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import mysukaLoginSvg from "@/assets/svg/mysuka-login.svg";
+import Toaster from "@/components/ui/Toaster";
 import "@/styles/globals.css";
 
 const jakarta = localFont({
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Lewati ke konten utama
         </a>
         {children}
+        <Toaster />
       </body>
     </html>
   );
