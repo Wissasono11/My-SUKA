@@ -70,10 +70,10 @@ http://mysuka.web.id {
     }
 
     import service_lan {$SISKA_ORIGIN} /siska*
-    import service_lan {$SUKAKETEMU_ORIGIN} /sukaketemu*
+    #  import service_lan {$SUKAKETEMU_ORIGIN} /sukaketemu*
     import service_lan {$CAMPUSFIX_ORIGIN} /campusfix*
-    import service_lan {$ARCHIVE_ORIGIN} /archive*
-    import service_lan {$PAAS_ORIGIN} /paas*
+    # import service_lan {$ARCHIVE_ORIGIN} /archive*
+    # import service_lan {$PAAS_ORIGIN} /paas*
     import service_lan {$TERASSC_ORIGIN} /terassc*
 
     # Seluruh halaman lainnya diarahkan ke Next.js
