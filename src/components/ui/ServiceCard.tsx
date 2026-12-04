@@ -4,7 +4,7 @@ import campusfixSvg from "@/assets/svg/campusfix.svg";
 import siskaSvg from "@/assets/svg/siska.svg";
 import archiveSvg from "@/assets/svg/archieve.svg";
 import paasSvg from "@/assets/svg/paas.svg";
-import ServiceIcon from "@/components/ui/ServiceIcon";
+import terasscSvg from "@/assets/svg/terassc.svg";
 import type { Service, ServiceId } from "@/constants/services";
 
 interface CardSvgSpec {
@@ -15,25 +15,22 @@ interface CardSvgSpec {
 }
 
 // Menyeragamkan ukuran visual (~40x34px) serta mengkompensasi margin viewBox tiap SVG agar benar-benar di tengah kotak 75x75.
-const CARD_BADGE_ICONS: Partial<Record<ServiceId, CardSvgSpec>> = {
+const CARD_BADGE_ICONS: Record<ServiceId, CardSvgSpec> = {
   sukaketemu: { src: sukaketemuSvg.src, width: 138, height: 70, className: "h-auto w-[68px] shrink-0 max-w-none -translate-x-px translate-y-px" },
   campusfix: { src: campusfixSvg.src, width: 158, height: 78, className: "h-auto w-[74px] shrink-0 max-w-none -translate-x-px -translate-y-[1.5px]" },
   siska: { src: siskaSvg.src, width: 158, height: 79, className: "h-auto w-[87px] shrink-0 max-w-none -translate-y-[3px]" },
   archive: { src: archiveSvg.src, width: 84, height: 65, className: "h-auto w-[42px] shrink-0 max-w-none" },
   paas: { src: paasSvg.src, width: 138, height: 60, className: "h-auto w-[83px] shrink-0 max-w-none" },
+  terassc: { src: terasscSvg.src, width: 73, height: 76, className: "h-auto w-[42px] shrink-0 max-w-none translate-y-[0.5px]" },
 };
 
 export default function ServiceCard({ service }: { service: Service; index?: number }) {
   const svg = CARD_BADGE_ICONS[service.id];
   const launchHref = `/api/sso/launch?app=${service.id}`;
 
-  const iconContent = svg ? (
+  const iconContent = (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img src={svg.src} alt="" width={svg.width} height={svg.height} className={svg.className} />
-  ) : (
-    <span className="text-brand-primary">
-      <ServiceIcon id={service.id} size={34} />
-    </span>
   );
 
   return (

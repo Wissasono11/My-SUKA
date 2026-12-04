@@ -14,7 +14,7 @@ interface ShowcaseCardProps {
 
 const MOTION_TRANSITION = "duration-[400ms] ease-in-out motion-reduce:transition-none";
 
-/** Dua kondisi desain Figma (144:17342): kartu tengah hijau gradient vs kartu samping putih. */
+/** Dua kondisi desain Figma (259:583): kartu tengah hijau gradient vs kartu samping putih. */
 const CARD_THEMES = {
   active: {
     surface:
@@ -105,23 +105,32 @@ export default function ShowcaseCard({
       style={motionStyle}
       className={`group absolute top-1/2 left-1/2 flex h-[290px] w-[212px] origin-center flex-col justify-between overflow-hidden rounded-[11px] backface-hidden will-change-[transform,opacity] md:top-[164.5px] md:h-[329px] md:w-[240px] md:rounded-[12px] ${surfaceClass} ${transitionClass} ${getVisibilityClass(absOffset)}`}
       aria-hidden={!isVisible}
-      aria-label={`${index + 1} dari ${count}: ${service.name}`}
-      aria-current={isActive ? "true" : undefined}
-      role="group"
+      inert={!isVisible || undefined}
     >
-      <div className="relative flex size-full flex-col justify-between px-[21px] pt-8 pb-[21px] md:px-6 md:pt-9 md:pb-6">
+      <article
+        aria-label={`${index + 1} dari ${count}: ${service.name}`}
+        className="relative flex size-full flex-col justify-between px-[21px] pt-8 pb-[21px] md:px-6 md:pt-9 md:pb-6"
+      >
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity ${MOTION_TRANSITION} ${isActive ? "opacity-100" : "opacity-0"
             }`}
         >
           <div className="absolute inset-0 rounded-[inherit] bg-[linear-gradient(150.86deg,var(--ms-color-primary-dark)_20.43%,#197041_119.77%)]" />
-          <div className="absolute inset-x-[-12px] top-[196px] h-[142px] opacity-15 [mask-image:linear-gradient(25deg,white_0%,transparent_100%)]">
+          <div className="absolute top-[196px] -left-3 h-[142px] w-[272px] opacity-15 [mask-image:linear-gradient(25deg,white_0%,transparent_100%)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/images/835df.webp" alt="" loading="lazy" decoding="async" className="block size-full object-cover" />
+            <img
+              src="/assets/images/835df.webp"
+              alt=""
+              width={272}
+              height={142}
+              loading="lazy"
+              decoding="async"
+              className="block size-full object-cover"
+            />
           </div>
-          <div className="absolute -top-[55px] -right-5 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />
-          <div className="absolute top-[215px] -left-32 size-32 rounded-full bg-[rgba(255,223,152,0.16)] blur-[26px]" />
+          <div className="absolute -top-[55px] -right-5 size-32 rounded-full bg-[rgba(255,223,152,0.15)] blur-[24px]" />
+          <div className="absolute top-[215px] -left-32 size-32 rounded-full bg-[rgba(255,223,152,0.15)] blur-[24px]" />
         </div>
 
         <span
@@ -130,12 +139,12 @@ export default function ShowcaseCard({
           {String(index + 1).padStart(2, "0")}
         </span>
 
-        <div className="relative z-10 flex h-[88px] w-full items-center justify-center md:h-[96px]">
+        <div className="relative z-10 flex h-[88px] w-full items-center justify-center md:h-[100px]">
           <ServiceIllustration id={service.id} isActive={isActive} />
         </div>
 
-        <div className="relative z-10 flex flex-col items-start gap-2 md:gap-2.5">
-          <h3 className={`text-[15px] font-bold leading-[20px] transition-colors md:text-[17px] md:leading-[22px] ${MOTION_TRANSITION} ${theme.title}`}>
+        <div className="relative z-10 flex h-[94px] flex-col items-start gap-2 md:h-[107px] md:gap-2.5">
+          <h3 className={`text-[15px] font-bold leading-[20px] transition-colors md:text-[17px] md:leading-[23px] ${MOTION_TRANSITION} ${theme.title}`}>
             {service.title}
           </h3>
           <p className={`text-[11px] font-normal leading-[15px] transition-colors md:text-xs md:leading-[17px] ${MOTION_TRANSITION} ${theme.description}`}>
@@ -150,14 +159,13 @@ export default function ShowcaseCard({
           />
           {isActive ? (
             <a
-              className={`inline-flex w-full items-center justify-between text-[10px] font-bold leading-[13px] no-underline transition-colors md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
+              className={`relative inline-flex w-full items-center text-[10px] font-bold leading-[13px] no-underline transition-colors after:absolute after:-inset-x-6 after:-top-3 after:-bottom-6 after:content-[''] md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-focus-dark ${theme.label}`}
               href={`/api/sso/launch?app=${service.id}`}
             >
               <span>
                 {service.name}
                 <span className="sr-only"> (masuk otomatis)</span>
               </span>
-              <span aria-hidden="true">→</span>
             </a>
           ) : (
             <span className={`w-full text-[10px] font-bold leading-[13px] transition-colors md:text-[11px] md:leading-[15px] ${MOTION_TRANSITION} ${theme.label}`}>
@@ -175,7 +183,7 @@ export default function ShowcaseCard({
             className="absolute inset-0 z-20 cursor-pointer rounded-[inherit] border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
           />
         )}
-      </div>
+      </article>
     </li>
   );
 }

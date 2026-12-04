@@ -8,7 +8,8 @@ import archiveSvg from "@/assets/svg/archieve.svg";
 import archiveActiveSvg from "@/assets/svg/archieve-active.svg";
 import paasSvg from "@/assets/svg/paas.svg";
 import paasActiveSvg from "@/assets/svg/paas-active.svg";
-import ServiceIcon from "@/components/ui/ServiceIcon";
+import terasscSvg from "@/assets/svg/terassc.svg";
+import terasscActiveSvg from "@/assets/svg/terassc-active.svg";
 import type { ServiceId } from "@/constants/services";
 
 interface ServiceIllustrationProps {
@@ -22,7 +23,7 @@ interface SvgSpec {
   height: number;
 }
 
-const SERVICE_SVG_MAP: Partial<Record<ServiceId, { inactive: SvgSpec; active: SvgSpec }>> = {
+const SERVICE_SVG_MAP: Record<ServiceId, { inactive: SvgSpec; active: SvgSpec }> = {
   sukaketemu: {
     inactive: { src: sukaketemuSvg.src, width: 138, height: 70 },
     active: { src: sukaketemuActiveSvg.src, width: 192, height: 100 },
@@ -43,37 +44,33 @@ const SERVICE_SVG_MAP: Partial<Record<ServiceId, { inactive: SvgSpec; active: Sv
     inactive: { src: paasSvg.src, width: 138, height: 60 },
     active: { src: paasActiveSvg.src, width: 138, height: 60 },
   },
+  terassc: {
+    inactive: { src: terasscSvg.src, width: 73, height: 76 },
+    active: { src: terasscActiveSvg.src, width: 192, height: 100 },
+  },
 };
 
 export default function ServiceIllustration({ id, isActive }: ServiceIllustrationProps) {
   const asset = SERVICE_SVG_MAP[id];
 
-  if (asset) {
-    return (
-      <div className="relative size-full">
-        {[
-          { spec: asset.inactive, visible: !isActive },
-          { spec: asset.active, visible: isActive },
-        ].map(({ spec, visible }) => (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            key={spec.src}
-            src={spec.src}
-            alt=""
-            width={spec.width}
-            height={spec.height}
-            className={`pointer-events-none absolute inset-0 m-auto h-auto max-h-full w-auto max-w-full object-contain transition-opacity duration-[400ms] ease-in-out ${
-              visible ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <span className={isActive ? "text-on-primary" : "text-brand-primary"}>
-      <ServiceIcon id={id} size={isActive ? 64 : 52} />
-    </span>
+    <div className="relative size-full">
+      {[
+        { spec: asset.inactive, visible: !isActive },
+        { spec: asset.active, visible: isActive },
+      ].map(({ spec, visible }) => (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          key={spec.src}
+          src={spec.src}
+          alt=""
+          width={spec.width}
+          height={spec.height}
+          className={`pointer-events-none absolute inset-0 m-auto h-auto max-h-full w-auto max-w-full object-contain transition-opacity duration-[400ms] ease-in-out ${
+            visible ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      ))}
+    </div>
   );
 }

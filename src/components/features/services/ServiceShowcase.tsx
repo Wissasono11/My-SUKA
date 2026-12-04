@@ -5,7 +5,7 @@ import ShowcaseCard from "@/components/features/services/ShowcaseCard";
 import { mod, useCarousel } from "@/hooks/useCarousel";
 import { SERVICES, type Service, type ServiceId } from "@/constants/services";
 
-const SHOWCASE_ORDER: readonly ServiceId[] = ["siska", "archive", "paas", "sukaketemu", "campusfix"];
+const SHOWCASE_ORDER: readonly ServiceId[] = ["siska", "archive", "paas", "sukaketemu", "campusfix", "terassc"];
 const featuredServices: readonly Service[] = SHOWCASE_ORDER.map((id) =>
   SERVICES.find((service) => service.id === id),
 ).filter((service): service is Service => Boolean(service));
@@ -24,7 +24,7 @@ export default function ServiceShowcase() {
 
   return (
     <div
-      className="relative mx-auto mt-8 flex h-[336px] w-full max-w-[360px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing md:mt-[54px] md:h-[345px] md:max-w-[980px] md:overflow-visible"
+      className="relative mx-auto mt-8 flex h-[336px] w-full max-w-[360px] select-none touch-pan-y cursor-grab items-center justify-center overflow-hidden will-change-[transform,opacity] animate-[heroFadeSlideUp_12s_1_both] motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none active:cursor-grabbing md:mt-[54px] md:h-[345px] md:max-w-[980px] md:overflow-visible"
       aria-label="Layanan digital MySuka"
       role="region"
       aria-roledescription="carousel"
@@ -45,6 +45,7 @@ export default function ServiceShowcase() {
       </button>
 
       <ul
+        role="list"
         className="relative mx-auto h-full w-[248px] overflow-hidden [--step-1:270px] [--step-2:540px] [--step-3:810px] md:w-full md:overflow-visible md:[--step-1:168px] md:[--step-2:256px] md:[--step-3:335px] lg:[--step-1:190px] lg:[--step-2:333px] lg:[--step-3:420px]"
         aria-live="polite"
         aria-atomic="false"
