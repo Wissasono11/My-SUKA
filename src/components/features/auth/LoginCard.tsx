@@ -165,6 +165,10 @@ export default function LoginCard({ errorMessage, returnTo = "/dashboard" }: Log
       }
       setPassword("");
       setCaptchaAnswer("");
+      if (returnTo.startsWith("/api/")) {
+        window.location.replace(returnTo);
+        return;
+      }
       router.replace(returnTo);
       router.refresh();
     } catch {

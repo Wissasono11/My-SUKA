@@ -33,9 +33,11 @@ export default function CaptchaField({
   onExpired,
 }: CaptchaFieldProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const expiredNotifiedRef = useRef(false);
   const [captchaId, setCaptchaId] = useState("");
   const [captchaImage, setCaptchaImage] = useState("");
   const [expiresAt, setExpiresAt] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -51,8 +53,10 @@ export default function CaptchaField({
 
   const refreshCaptcha = useCallback(async () => {
     stopAudio();
+    expiredNotifiedRef.current = false;
     setLoading(true);
     setLoadError(false);
+    setRemainingSeconds(0);
     try {
       const res = await fetch("/api/sso/captcha", {
         method: "GET",
@@ -63,24 +67,31 @@ export default function CaptchaField({
         setCaptchaId("");
         setCaptchaImage("");
         setExpiresAt(0);
+        setRemainingSeconds(0);
         onChallengeChange({ id: "", expiresAt: 0 });
         setLoadError(true);
         return;
       }
       const data = (await res.json()) as { captcha_id?: string; image?: string; expires_in?: number };
       if (data.captcha_id && data.image) {
-        const nextExpiresAt = Date.now() + Number(data.expires_in ?? 180) * 1000;
+        const ttl = Math.max(1, Number(data.expires_in ?? 180));
+        const nextExpiresAt = Date.now() + ttl * 1000;
         setCaptchaId(data.captcha_id);
         setCaptchaImage(data.image);
         setExpiresAt(nextExpiresAt);
+        setRemainingSeconds(ttl);
+        expiredNotifiedRef.current = false;
         onChallengeChange({ id: data.captcha_id, expiresAt: nextExpiresAt });
       } else {
+        setExpiresAt(0);
+        setRemainingSeconds(0);
         setLoadError(true);
       }
     } catch {
       setCaptchaId("");
       setCaptchaImage("");
       setExpiresAt(0);
+      setRemainingSeconds(0);
       onChallengeChange({ id: "", expiresAt: 0 });
       setLoadError(true);
     } finally {
@@ -91,6 +102,24 @@ export default function CaptchaField({
   useEffect(() => {
     void refreshCaptcha();
   }, [refreshCaptcha, refreshKey]);
+
+  useEffect(() => {
+    if (loading || expiresAt <= 0) return;
+
+    function syncCountdown() {
+      const nextRemaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setRemainingSeconds(nextRemaining);
+      if (nextRemaining === 0 && !expiredNotifiedRef.current) {
+        expiredNotifiedRef.current = true;
+        stopAudio();
+        onExpired();
+      }
+    }
+
+    syncCountdown();
+    const timer = window.setInterval(syncCountdown, 1000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt, loading, onExpired, stopAudio]);
 
   function handlePlayAudio() {
     if (!captchaId || loading) return;
@@ -125,7 +154,7 @@ export default function CaptchaField({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={captchaImage}
-              alt="Gambar CAPTCHA berisi karakter terdistorsi"
+              alt="Gambar CAPTCHA berisi angka terdistorsi"
               width={200}
               height={64}
               className="block h-full w-auto max-w-full object-contain select-none"
@@ -183,10 +212,10 @@ export default function CaptchaField({
         inputRef={inputRef}
         name="captcha_answer"
         type="text"
-        inputMode="text"
+        inputMode="numeric"
         autoComplete="off"
         autoCorrect="off"
-        autoCapitalize="characters"
+        autoCapitalize="off"
         spellCheck={false}
         enterKeyHint="done"
         maxLength={16}
@@ -194,12 +223,30 @@ export default function CaptchaField({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         error={error}
-        placeholder="Ketik karakter pada gambar"
+        placeholder="Ketik angka pada gambar"
         className={value ? "font-semibold tracking-[0.15em]" : ""}
         icon={<ShieldCheck className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />}
       />
 
-      <p className="text-xs text-ink-muted">Berlaku 180 detik, tidak peka huruf besar/kecil.</p>
+      {/* timer captcha */}
+      <p
+        aria-live="off"
+        className={`text-xs ${
+          !loading && expiresAt > 0 && remainingSeconds === 0
+            ? "font-medium text-danger"
+            : !loading && remainingSeconds > 0 && remainingSeconds <= 30
+              ? "font-medium text-warning"
+              : "text-ink-muted"
+        }`}
+      >
+        {loading
+          ? "Memuat timer CAPTCHA..."
+          : loadError || expiresAt <= 0
+            ? "Timer tidak aktif"
+            : remainingSeconds > 0
+              ? `Berlaku ${remainingSeconds} detik`
+              : "CAPTCHA kedaluwarsa — tekan muat ulang"}
+      </p>
     </div>
   );
 }

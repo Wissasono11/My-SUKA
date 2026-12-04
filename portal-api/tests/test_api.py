@@ -214,12 +214,15 @@ def _issue_known_captcha(client, monkeypatch, code="AB23C"):
 def test_captcha_endpoint_renders_png_bd9aa3_with_180s_ttl(client):
     import base64
     import zlib
-    from app import captcha
+    from app import captcha, store
 
+    assert captcha.CAPTCHA_ALPHABET == "0123456789"
     r = client.get("/api/sso/captcha")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     body = r.json()
     assert body["expires_in"] == 180 and len(body["captcha_id"]) >= 20
+    entry = store.peek_captcha(body["captcha_id"])
+    assert entry is not None and entry["code"].isdigit() and entry["code"].isascii() and len(entry["code"]) == captcha.CAPTCHA_LENGTH
     assert body["image"].startswith("data:image/png;base64,")
     png_bytes = base64.b64decode(body["image"].split(",", 1)[1])
     assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
@@ -229,6 +232,8 @@ def test_captcha_endpoint_renders_png_bd9aa3_with_180s_ttl(client):
     idat_len = int.from_bytes(png_bytes[idat_start - 8 : idat_start - 4], "big")
     raw_rgb = zlib.decompress(png_bytes[idat_start : idat_start + idat_len])
     assert bytes((189, 154, 163)) in raw_rgb
+    assert captcha.render_captcha_png("01").startswith(b"\x89PNG\r\n\x1a\n")
+    assert captcha.render_captcha_wav("01").startswith(b"RIFF")
 
 
 def test_captcha_single_use_case_insensitive_and_180s_expiry(client, monkeypatch):

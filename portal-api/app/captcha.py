@@ -24,12 +24,14 @@ CAPTCHA_NOISE_LIGHT: Final[tuple[int, int, int]] = (218, 198, 204)
 CAPTCHA_NOISE_DARK: Final[tuple[int, int, int]] = (176, 138, 148)
 CAPTCHA_TTL_SECONDS: Final[int] = 180
 CAPTCHA_LENGTH: Final[int] = 5
-CAPTCHA_ALPHABET: Final[str] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+CAPTCHA_ALPHABET: Final[str] = "0123456789"
 WIDTH: Final[int] = 200
 HEIGHT: Final[int] = 64
 
 # Stroke vektor ternormalisasi [0..1, 0..1] per karakter agar tetap terbaca manusia meski terdistorsi.
 _GLYPHS: Final[dict[str, tuple[tuple[tuple[float, float], ...], ...]]] = {
+    "0": (((0.50, 0.06), (0.22, 0.18), (0.16, 0.50), (0.22, 0.82), (0.50, 0.94), (0.78, 0.82), (0.84, 0.50), (0.78, 0.18), (0.50, 0.06)),),
+    "1": (((0.28, 0.24), (0.54, 0.06), (0.54, 0.92)), ((0.24, 0.92), (0.82, 0.92))),
     "2": (((0.15, 0.25), (0.35, 0.08), (0.70, 0.08), (0.85, 0.25), (0.82, 0.45), (0.15, 0.92), (0.88, 0.92)),),
     "3": (((0.18, 0.15), (0.45, 0.06), (0.78, 0.16), (0.78, 0.38), (0.45, 0.48)), ((0.45, 0.48), (0.82, 0.58), (0.82, 0.82), (0.48, 0.94), (0.16, 0.84))),
     "4": (((0.72, 0.94), (0.72, 0.06), (0.14, 0.66), (0.88, 0.66)),),
@@ -196,6 +198,8 @@ _VOWELS: Final[dict[str, tuple[float, float, float]]] = {
     "@": (500.0, 1500.0, 2500.0),
 }
 _PHONEME_WORD: Final[dict[str, tuple[str, ...]]] = {
+    "0": ("n", "o", "l"),
+    "1": ("s", "a", "t", "u"),
     "2": ("d", "u", "a"),
     "3": ("t", "i", "g", "a"),
     "4": ("@", "m", "p", "a", "t"),
