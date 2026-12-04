@@ -140,9 +140,31 @@ export default function CaptchaField({
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-semibold leading-5 text-ink">
-        Kode CAPTCHA
-      </label>
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-semibold leading-5 text-ink">
+          Kode CAPTCHA
+        </label>
+
+        {/* timer captcha */}
+        <span
+          aria-live="off"
+          className={`text-xs italic ${
+            !loading && expiresAt > 0 && remainingSeconds === 0
+              ? "font-medium text-danger"
+              : !loading && remainingSeconds > 0 && remainingSeconds <= 30
+                ? "font-medium text-warning"
+                : "text-ink-muted"
+          }`}
+        >
+          {loading
+            ? "Memuat timer..."
+            : loadError || expiresAt <= 0
+              ? "Timer tidak aktif"
+              : remainingSeconds > 0
+                ? `Masa berlaku ${remainingSeconds} detik`
+                : "Kedaluwarsa — muat ulang"}
+        </span>
+      </div>
 
       <div className="flex items-stretch gap-2">
         <div className="flex h-[64px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[8px] border border-brand-primary-soft bg-[#fbf9fa] shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
@@ -227,26 +249,6 @@ export default function CaptchaField({
         className={value ? "font-semibold tracking-[0.15em]" : ""}
         icon={<ShieldCheck className="size-4 shrink-0 text-brand-primary-dark" strokeWidth={2} aria-hidden="true" />}
       />
-
-      {/* timer captcha */}
-      <p
-        aria-live="off"
-        className={`text-xs ${
-          !loading && expiresAt > 0 && remainingSeconds === 0
-            ? "font-medium text-danger"
-            : !loading && remainingSeconds > 0 && remainingSeconds <= 30
-              ? "font-medium text-warning"
-              : "text-ink-muted"
-        }`}
-      >
-        {loading
-          ? "Memuat timer CAPTCHA..."
-          : loadError || expiresAt <= 0
-            ? "Timer tidak aktif"
-            : remainingSeconds > 0
-              ? `Berlaku ${remainingSeconds} detik`
-              : "CAPTCHA kedaluwarsa — tekan muat ulang"}
-      </p>
     </div>
   );
 }

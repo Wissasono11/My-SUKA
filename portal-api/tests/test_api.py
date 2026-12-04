@@ -202,7 +202,7 @@ def test_launch_terassc_berhasil(client, session_cookie):
     assert cb == "https://mysuka.test/terassc/sso-callback" and code and state
 
 
-def _issue_known_captcha(client, monkeypatch, code="AB23C"):
+def _issue_known_captcha(client, monkeypatch, code="40569"):
     from app import captcha
     seq = iter(code)
     monkeypatch.setattr(captcha.secrets, "choice", lambda _alpha: next(seq))
@@ -239,11 +239,11 @@ def test_captcha_endpoint_renders_png_bd9aa3_with_180s_ttl(client):
 def test_captcha_single_use_case_insensitive_and_180s_expiry(client, monkeypatch):
     from app import captcha, store
 
-    cid, code = _issue_known_captcha(client, monkeypatch, "K7M4P")
-    assert captcha.verify_captcha(cid, code.lower()) is True
+    cid, code = _issue_known_captcha(client, monkeypatch, "70412")
+    assert captcha.verify_captcha(cid, f" {code} ") is True
     assert captcha.verify_captcha(cid, code) is False  # sekali pakai
 
-    cid2, code2 = _issue_known_captcha(client, monkeypatch, "W8N3Q")
+    cid2, code2 = _issue_known_captcha(client, monkeypatch, "80395")
     t0 = store._now()
     monkeypatch.setattr(store, "_now", lambda: t0 + 181)
     assert captcha.verify_captcha(cid2, code2) is False
@@ -254,7 +254,7 @@ def test_captcha_audio_returns_wav_without_consuming_captcha(client, monkeypatch
     import wave
     from app import store
 
-    cid, code = _issue_known_captcha(client, monkeypatch, "2A7MZ")
+    cid, code = _issue_known_captcha(client, monkeypatch, "20719")
     r = client.get("/api/sso/captcha/audio", params={"captcha_id": cid})
     assert r.status_code == 200
     assert r.headers["content-type"] == "audio/wav"
@@ -268,7 +268,7 @@ def test_captcha_audio_returns_wav_without_consuming_captcha(client, monkeypatch
     assert captcha.verify_captcha(cid, code) is True
     assert client.get("/api/sso/captcha/audio", params={"captcha_id": cid}).status_code == 404
 
-    cid2, _ = _issue_known_captcha(client, monkeypatch, "9B3HP")
+    cid2, _ = _issue_known_captcha(client, monkeypatch, "90348")
     t0 = store._now()
     monkeypatch.setattr(store, "_now", lambda: t0 + 181)
     assert client.get("/api/sso/captcha/audio", params={"captcha_id": cid2}).status_code == 404
@@ -339,7 +339,7 @@ def test_password_login_rejects_cross_origin(client):
     response = client.post(
         "/api/sso/password",
         headers={"origin": "https://attacker.example"},
-        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": "x" * 24, "captcha_answer": "AB23C"},
+        json={"identifier": "DUMMY-MAH-00001", "password": "MySuka@2026!", "captcha_id": "x" * 24, "captcha_answer": "40569"},
     )
     assert response.status_code == 403
 
