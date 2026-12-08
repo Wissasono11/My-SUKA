@@ -7,9 +7,9 @@ import {
   isPlainPrimaryClick,
 } from "../src/hooks/useServiceLaunch";
 
-test("hanya SISKA dan TERAS-SC yang berstatus enabled", () => {
+test("layanan yang sudah terintegrasi berstatus enabled dan PaaS tetap nonaktif", () => {
   const enabledIds = SERVICES.filter((s) => s.enabled).map((s) => s.id).sort();
-  assert.deepEqual(enabledIds, ["siska", "terassc"]);
+  assert.deepEqual(enabledIds, ["archive", "campusfix", "siska", "sukaketemu", "terassc"]);
 });
 
 test("isPlainPrimaryClick hanya bernilai true untuk klik kiri tanpa modifier", () => {
