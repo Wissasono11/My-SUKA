@@ -24,7 +24,7 @@
     "kit:test": "node --test microapp-kit/node/test/*.test.mjs microapp-kit/conformance/test/*.test.mjs"
   },
   "dependencies": {
-    "jose": "^6.0.0",
+    "jose": "^6.3.0",
     "lucide-react": "^1.84.0",
     "next": "15.5.29",
     "react": "^19.0.0",
