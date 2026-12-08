@@ -11,7 +11,7 @@ jobs:
   secrets-and-deps:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }       # riwayat penuh, agar kunci yang pernah ter-commit juga terdeteksi
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -32,7 +32,7 @@ jobs:
   gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
@@ -42,7 +42,7 @@ jobs:
     strategy:
       matrix: { include: [{ name: portal-web, context: . }, { name: portal-api, context: portal-api }] }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t ${{ matrix.name }}:ci ${{ matrix.context }}
       - uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "${{ matrix.name }}:ci", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
