@@ -28,7 +28,6 @@
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 }
@@ -47,6 +46,7 @@
 		Referrer-Policy "same-origin"
 		Cross-Origin-Opener-Policy "same-origin"
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
 
 	redir / /siska 308
@@ -70,6 +70,10 @@
 
 {$SITE_ADDRESS} {
 	import hardening
+	@restrict_permissions not path /sukaketemu /sukaketemu/*
+	header @restrict_permissions Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	@sukaketemu_camera path /sukaketemu /sukaketemu/*
+	header @sukaketemu_camera Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 
 	# Access log: tanpa cookie/Authorization, query string (code/token/state) disamarkan, IP dipotong ke /24 (IPv6 /56).
 	log {
