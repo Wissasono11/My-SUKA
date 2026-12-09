@@ -3,7 +3,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.12/ensurepip
 COPY app ./app
 RUN useradd --system --uid 10001 app
 USER app
