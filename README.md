@@ -1,120 +1,118 @@
-# MySuka Portal
+<div align="center">
+  <img src="src/assets/svg/mysuka.svg" alt="Logo My-SUKA" width="84" height="84" />
+  <h1>My-SUKA Portal</h1>
+  <p>
+    Gerbang tunggal (<em>superapp portal</em>) untuk layanan digital civitas akademika UIN Sunan Kalijaga — menyatukan autentikasi SSO, navigasi lintas aplikasi, dan design system dalam satu ekosistem.
+  </p>
+  <p>
+    <a href="#ekosistem-layanan">Layanan</a> •
+    <a href="#tech-stack">Tech Stack</a> •
+    <a href="#tim--pembagian-peran">Tim &amp; Peran</a> •
+    <a href="#arsitektur">Arsitektur</a> •
+    <a href="#setup-lokal">Setup Lokal</a> •
+    <a href="./docs/">Dokumentasi</a>
+  </p>
+</div>
 
-**MySuka Portal** adalah gerbang tunggal (_superapp portal_) untuk layanan digital civitas akademika UIN Sunan Kalijaga. Portal menghubungkan:
+---
 
-- **SISKA** (`siska`) — layanan pengaduan dan perlindungan;
-- **CampusFix** (`campusfix`) — pelaporan kerusakan fasilitas;
-- **SukaKetemu** (`sukaketemu`) — pencarian dan pelaporan barang;
-- **TERAS-SC** (`terassc`) — administrasi dan operasional Student Center;
-- **Box Archive** (`archive`) — materi dan arsip akademik;
-- **PaaS** (`paas`) — manajemen praktikum dan lingkungan kontainer.
+## Ekosistem Layanan
 
-Repository ini mengimplementasikan portal web, API identitas/SSO, direktori identitas (`identity-server`), routing edge, navbar bersama, design system, serta `microapp-kit` sesuai Kontrak SSO Final v1.1.0.
+Portal menghubungkan 6 layanan independen sesuai **Kontrak SSO Final v1.1.0**:
 
-> Dokumentasi teknis: [`docs/`](./docs/), terutama `KONTRAK-SSO-v1.1.0.md`, `ADOPSI-MICROAPP.md`, `IDENTITAS-DAN-DATA-PENGGUNA.md`, dan `DEPLOY-VPS.md`.
+| Layanan | ID | Path / Origin | Fungsi |
+| :--- | :--- | :--- | :--- |
+| **SISKA** | `siska` | Origin terpisah (`SISKA_PUBLIC_HOST`) | Layanan pengaduan dan perlindungan (isolasi ketat &amp; dukungan pelapor anonim) |
+| **CampusFix** | `campusfix` | `/campusfix` | Pelaporan dan pelacakan kerusakan fasilitas kampus |
+| **SukaKetemu** | `sukaketemu` | `/sukaketemu` | Pencarian dan pelaporan barang hilang/temu |
+| **TERAS-SC** | `terassc` | `/terassc` | Administrasi dan operasional Student Center |
+| **Box Archive** | `archive` | `/archive` | Manajemen materi dan arsip akademik |
+| **PaaS** | `paas` | `/paas` | Manajemen praktikum dan lingkungan kontainer |
 
-## Ringkasan arsitektur
+---
 
-```mermaid
-flowchart LR
-    User[Pengguna] --> Caddy[Caddy / TLS / Routing]
-    Caddy --> Web[Next.js Portal :3000]
-    Caddy --> API[FastAPI SSO/API :8000]
-    Caddy --> Services[Micro-app upstream]
+## Tech Stack
 
-    API -->|login Google OIDC| Google[Google OAuth]
-    API -->|JWT RS256 + JWKS| Web
-    API -->|handoff JWT| Services
-    Web -->|dashboard/widget| API
-    Services -->|widget summary| API
-```
+<div align="center">
+  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,nodejs,python,fastapi,postgres,docker,githubactions" alt="Next.js, React, TypeScript, Tailwind CSS, Node.js, Python, FastAPI, PostgreSQL, Docker, GitHub Actions" />
+</div>
+
+---
+
+## Tim &amp; Pembagian Peran
+
+| Nama | Peran | Fokus &amp; Tanggung Jawab Utama |
+| :--- | :--- | :--- |
+| **Bayu** | **Project Manager &amp; Frontend Lead** | Memimpin koordinasi teknis lintas tim layanan mitra, penyusunan kontrak integrasi (SSO, context-aware theming, dan standar adopsi micro-app), serta mengawal pengembangan antarmuka Portal Web (Next.js App Router, React, TypeScript), design system, komponen navigasi bersama (<superapp-navbar>), dan jaminan kualitas rilis ekosistem My-SUKA. |
+| **Hannah** | **UI/UX &amp; Design System Lead** | Perancangan antarmuka Portal Utama (Login, Katalog, Dashboard, Profil), penyusunan Design System, dan pengujian UAT. |
+| **Zamroni** | **Backend Lead &amp; CI/CD Lead** | Merancang dan mengimplementasikan arsitektur autentikasi terpusat (SSO/OIDC dengan Authorization Code + PKCE S256 dan JWT RS256/JWKS), direktori identitas terpusat (identity-server berbasis PostgreSQL), layanan portal-api (FastAPI) beserta agregator widget BFF, serta SDK integrasi (microapp-kit) dan suite pengujian keamanan untuk menghubungkan seluruh layanan mitra dalam ekosistem My-SUKA. |
+| **Chairul** | **Frontend (Support)** | Membantu Frontend Lead dalam mengimplementasikan komponen dan fungsionalitas frontend, serta membantu dalam pengembangan fitur-fitur baru Portal Utama, katalog layanan, dashboard, profil pengguna, dan komponen navigasi lintas layanan. |
+| **Salman** | **Tester** | Melakukan pengujian fungsionalitas dan keamanan aplikasi, serta membantu dalam pengembangan fitur-fitur baru Portal Utama, katalog layanan, dashboard, profil pengguna, dan komponen navigasi lintas layanan. |
+
+---
+
+## Arsitektur
+
+<p align="center">
+  <img src="./docs/architecture.svg" alt="Diagram Arsitektur My-SUKA Portal" width="100%" />
+</p>
 
 | Komponen | Teknologi | Peran |
-|---|---|---|
-| Portal web | Next.js 15, React 19, TypeScript | Halaman publik, dashboard, verifikasi sesi, navigasi dan widget |
-| Portal API | Python 3.12, FastAPI, PyJWT, HTTPX | Google OIDC, penerbitan JWT RS256, JWKS, silent launch, logout dan widget |
-| Edge/VPS | Caddy 2, Docker Compose | TLS, routing origin, header keamanan dan pembersihan cookie portal |
-| Micro-app | Framework apa pun | Layanan upstream dengan callback SSO dan endpoint widget opsional |
-| Navbar bersama | Web Component/Shadow DOM | Navigasi lintas layanan melalui `/assets/superapp-navbar.js` |
-| Design system | `design-system/build.mjs` + JSON | Token CSS/TypeScript/Dart dan pemeriksaan kontras |
+| :--- | :--- | :--- |
+| **Portal Web** | Next.js 15, React 19, TypeScript, Tailwind CSS | Halaman publik, dashboard, verifikasi sesi JWKS, navigasi, dan widget |
+| **Portal API** | Python 3.12, FastAPI, PyJWT, HTTPX | Google OIDC, penerbitan JWT RS256, JWKS, silent launch, back-channel logout, dan agregasi widget |
+| **Edge / VPS** | Caddy 2, Docker Compose | TLS otomatis, routing origin, header keamanan, dan pembersihan cookie portal |
+| **Navbar Bersama** | Web Component / Shadow DOM | Navigasi lintas layanan melalui `/assets/superapp-navbar.js` |
+| **Design System** | `design-system/build.mjs` + `tokens.json` | Generator token CSS (`--ms-*`), TypeScript, Dart, dan audit kontras WCAG AA |
+| **Micro-app Kit** | Python &amp; Node.js SDK (`microapp-kit/`) | Helper PKCE S256, verifikasi handoff JWT, replay cache, dan conformance checker |
 
-## Teknologi utama
+---
 
-- **Frontend:** Next.js App Router, React, TypeScript, `jose`, npm.
-- **Backend:** FastAPI, Pydantic, PyJWT, HTTPX, pytest.
-- **Keamanan identitas:** OAuth/OIDC Authorization Code + PKCE, cookie HttpOnly, RS256, JWKS, `jti` anti-replay, HMAC-SHA256 untuk id buram.
-- **Pengujian:** Node test runner, jsdom, tsx, pytest; Lighthouse CI tersedia.
-- **Distribusi:** Docker multi-stage, Docker Compose, Caddy, output Next.js `standalone`.
-
-## Struktur repository
+## Struktur Repository
 
 ```text
 src/
-  app/                 Halaman App Router: beranda, login, dashboard, layanan, dll.
-  components/          Header, footer, kartu dan ikon layanan.
-  lib/                 Konfigurasi layanan, sesi, JWT, widget, dan redirect aman.
-  middleware.ts        Menghapus cookie portal sebelum request diteruskan ke micro-app.
+  app/                 Halaman App Router: beranda, login, dashboard, layanan, laporan
+  components/          Header, footer, kartu, dan ikon layanan
+  lib/                 Konfigurasi layanan, sesi, JWT, widget, dan redirect aman
+  middleware.ts        Stripping cookie portal sebelum request diteruskan ke micro-app
 portal-api/
-  app/                 API FastAPI, SSO, identitas, kunci, token dan widget.
-  tests/               Pengujian Python untuk API, keamanan, identitas dan widget.
-design-system/         Sumber dan generator token lintas frontend.
-navbar/                Implementasi komponen <superapp-navbar>.
-scripts/               Build navbar serta upstream tiruan.
-public/assets/         Aset bersama, navbar dan token CSS yang sudah dibangun.
-infra/                 Docker Compose produksi dan Caddyfile.
-docs/                  Kontrak, adopsi, identitas dan panduan deploy.
-tests/                 Pengujian Node/TypeScript untuk cookie, navbar, token dan JWKS.
+  app/                 API FastAPI: SSO, identitas, kunci RS256, token, dan widget
+  tests/               Suite pytest untuk API, keamanan, identitas, dan widget
+design-system/         Sumber tokens.json dan generator token lintas frontend
+navbar/                Implementasi komponen <superapp-navbar>
+microapp-kit/          SDK Python & Node.js + conformance checker untuk 6 layanan
+scripts/               Build navbar, audit secrets, dan mock upstream
+public/assets/         Aset bersama, bundle navbar, dan tokens.css hasil build
+infra/                 Docker Compose produksi dan Caddyfile
+docs/                  Kontrak SSO v1.1.0, adopsi micro-app, identitas, dan panduan deploy
+tests/                 Suite test Node/TypeScript untuk cookie, navbar, token, dan JWKS
 ```
 
-## Alur aplikasi
+---
 
-### Login
+## Alur Singkat Sistem
 
-1. Pengguna membuka `/login` atau halaman yang mengarah ke dashboard.
-2. `/api/sso/login` memulai OAuth Google dengan state, nonce dan PKCE.
-3. Google mengirim pengguna ke `/api/sso/callback`.
-4. FastAPI menukar authorization code, memvalidasi ID token, menerapkan pembatasan domain, lalu menerbitkan cookie sesi portal.
-5. Next.js memverifikasi cookie menggunakan JWKS dari FastAPI; Next.js **tidak menyimpan atau memiliki kunci privat**.
+1. **Login Portal:** Pengguna masuk lewat `/api/sso/login` (Google OIDC + `state`, `nonce`, PKCE) → `portal-api` menerbitkan cookie sesi `HttpOnly` bertanda tangan `RS256` → Next.js memverifikasi via JWKS tanpa menyimpan private key.
+2. **Launch ke Layanan (PKCE S256):** Dashboard memanggil `/api/sso/launch?app=<service>` → micro-app membuat `state` + `code_challenge` → `portal-api` mengecek status `active` di `identity-server` dan mengirim kode sekali pakai (maks 30 detik) → micro-app menukar kode via `POST /api/sso/exchange` menjadi Handoff JWT 60 detik (`typ="mysuka_sso"`, `sub` UUID global).
+3. **Dashboard Widget:** `/api/widget/summary` mengambil ringkasan tiap layanan secara paralel (timeout 1,5 detik, cache in-memory 45 detik). SISKA sengaja dikecualikan.
 
-### Navigasi ke layanan
+> Detail kontrak lengkap tersedia di [`docs/KONTRAK-SSO-v1.1.0.md`](./docs/KONTRAK-SSO-v1.1.0.md), [`docs/ADOPSI-MICROAPP.md`](./docs/ADOPSI-MICROAPP.md), dan [`docs/IDENTITAS-DAN-DATA-PENGGUNA.md`](./docs/IDENTITAS-DAN-DATA-PENGGUNA.md).
 
-1. Dashboard membuka `/api/sso/launch?app=<service>`.
-2. Portal memverifikasi sesi pusat lalu mengalihkan (`302`) ke `/<service>/sso-start`.
-3. Backend micro-app membangkitkan `state` + PKCE `S256` dan kembali ke `/api/sso/launch?app=<service>&state=...&code_challenge=...&code_challenge_method=S256&redirect_uri=...`.
-4. `portal-api` memverifikasi sesi pusat serta status akun `active` secara real-time di `identity-server`, lalu menerbitkan **kode otorisasi sekali pakai** (maks 30 detik) ke `/<service>/sso-callback?code=<kode>&state=<state>`.
-5. Backend micro-app memvalidasi `state`, menukar kode lewat `POST /api/sso/exchange` (`grant_type`, `client_id`, `client_secret`, `code`, `redirect_uri`, `code_verifier`), dan menerima Handoff JWT 60 detik (`typ="mysuka_sso"`, `sub` UUID `users.id`, `service_id`, `profile`) lalu membuat sesi lokal (`auth_source="mysuka"`) dan mengarahkan ke `/<service>/dashboard`.
-   Detail kontrak dan status temuan keamanan: [`docs/KONTRAK-SSO-v1.1.0.md`](docs/KONTRAK-SSO-v1.1.0.md) dan [`docs/KEAMANAN.md`](docs/KEAMANAN.md).
-6. Portal menyingkirkan cookie portal sebelum meneruskan trafik layanan; SISKA menerima isolasi tambahan.
+---
 
-### Dashboard widget
-
-Dashboard memanggil `/api/widget/summary`. FastAPI mengumpulkan widget layanan secara paralel, memberi timeout tiap widget 1,5 detik, lalu menyembunyikan hasil yang gagal atau tidak valid. SISKA sengaja dikecualikan. Hasil widget di-cache dalam proses selama 45 detik.
-
-## Identitas dan privasi
-
-Direktori identitas (`identity-server`) menyimpan tabel `users` PostgreSQL dengan `id` (UUID) sebagai `sub` global yang stabil di seluruh layanan, `nim_nip` opsional (`NULL` diizinkan), serta `status` (`active` | `inactive` | `suspended`).
-
-- Pengguna terautentikasi di seluruh 6 layanan memakai UUID `users.id` yang sama (`sub`).
-- Pengguna anonim mandiri di SISKA tidak melalui SSO dan dikelola terpisah di SISKA.
-- Token handoff memuat `profile` lengkap sesuai Kontrak § 6.2; token widget hanya memuat `role` dan `status`.
-- Token berisi `jti` UUID; layanan wajib menolak replay `jti` sesuai `docs/KONTRAK-SSO-v1.1.0.md`.
-
-## Setup lokal
+## Setup Lokal
 
 ### Prasyarat
+- **Node.js** `20.9+` (Docker memakai Node 22)
+- **Python** `3.12+`
 
-- Node.js 20.9+ (Docker memakai Node 22).
-- Python 3.12+ direkomendasikan.
-- Google OAuth credential untuk pengujian login sungguhan; login dev tidak memerlukan Google.
-
-### 1. Konfigurasi environment
-
+### 1. Konfigurasi Environment
 ```bash
 cp .env.example .env.local
 ```
 
-Isi minimal variabel berikut untuk pengembangan:
-
+Variabel minimal untuk development (`DEV_LOGIN=1` tidak memerlukan kredensial Google OAuth):
 ```env
 ENV=development
 APP_BASE_URL=http://localhost:3000
@@ -124,111 +122,47 @@ SSO_JWKS_URL=http://127.0.0.1:8000/.well-known/jwks.json
 DEV_LOGIN=1
 ```
 
-Tanpa `DEV_LOGIN=1`, API meminta konfigurasi Google melalui `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`. Daftar lengkap tersedia di `.env.example`.
-
-### 2. Instal dan jalankan
-
+### 2. Instal &amp; Jalankan
 ```bash
 npm install
 npm run api:install
 
-# Terminal 1
+# Terminal 1 — Backend API
 npm run api:dev
 
-# Terminal 2
+# Terminal 2 — Frontend Portal
 npm run dev
 ```
-
 Buka `http://localhost:3000`.
 
-## Perintah pengembangan
+---
+
+## Perintah Pengembangan
 
 | Perintah | Fungsi |
-|---|---|
-| `npm run dev` | Men-generate aset lalu menjalankan Next.js dev server |
-| `npm run build` | Validasi aset, generate aset, lalu build Next.js produksi |
-| `npm run start` | Menjalankan build Next.js (`output: standalone`)
-| `npm run lint` | ESLint seluruh workspace |
-| `npm run typecheck` | Pemeriksaan TypeScript tanpa emit |
-| `npm run test` | Test Node/TypeScript di `tests/*.test.ts` |
-| `npm run api:test` | pytest pada `portal-api/tests` |
-| `npm run quality` | Aset + typecheck + test Node + test Python + build |
-| `npm run lhci` | Lighthouse CI (memerlukan Chrome) |
-| `npm run assets` | Build token CSS/TS/Dart dan bundle navbar |
-| `npm run assets:check` | Memastikan aset hasil build sinkron dengan sumber |
+| :--- | :--- |
+| `npm run dev` | Build aset lalu jalankan Next.js dev server |
+| `npm run build` | Cek secrets, validasi &amp; build aset, lalu build Next.js produksi |
+| `npm run lint` | Jalankan ESLint di seluruh workspace |
+| `npm run typecheck` | Pemeriksaan TypeScript (`tsc --noEmit`) |
+| `npm run test` | Jalankan unit/integration test Node (`tests/*.test.ts`) |
+| `npm run kit:test` | Jalankan test `microapp-kit` &amp; conformance checker |
+| `npm run api:test` | Jalankan `pytest` pada `portal-api/tests` |
+| `npm run quality` | Jalankan seluruh pemeriksaan (secrets, assets, typecheck, tests, build) |
+| `npm run assets` | Build `tokens.css` / `tokens.ts` / `tokens.dart` dan bundle `<superapp-navbar>` |
+| `npm run assets:check` | Pastikan hasil build aset sinkron dengan sumber |
 
-## Pengujian
+---
 
-Test Node mencakup cookie, navbar, kontras/teks token, verifikasi JWKS dan pembatasan redirect. Test Python mencakup:
+## Deployment &amp; Keamanan
 
-- JWKS dan JWT RS256;
-- identitas serta pembatasan scope layanan;
-- sesi dan dev login;
-- OIDC/rate limit/CSRF;
-- timeout dan validasi widget;
-- endpoint SSO dan health check.
+- **Deployment VPS:** Gunakan `infra/docker-compose.yml` dan `infra/Caddyfile` (validasi dengan `caddy validate --config infra/Caddyfile --adapter caddyfile`). Panduan lengkap ada di [`docs/DEPLOY-VPS.md`](./docs/DEPLOY-VPS.md).
+- **Keamanan inti:** Cookie sesi `HttpOnly; SameSite=Lax; Secure` (`__Host-mysuka_session`), JWT `RS256` dengan validasi `jti` anti-replay, isolasi origin terpisah untuk SISKA, CSP/HSTS/`X-Frame-Options: DENY` oleh Next/Caddy, serta pemisahan private key hanya di `portal-api`.
 
-Jalankan semua pemeriksaan:
-
-```bash
-npm run quality
-```
-
-## Deployment VPS
-
-Topologi produksi:
-
-```text
-Internet
-  -> Caddy (80/443, TLS otomatis)
-     -> /api/* dan /.well-known/jwks.json -> portal-api:8000
-     -> /siska* dan layanan lain -> upstream micro-app
-     -> rute lainnya -> portal-web:3000
-```
-
-Langkah ringkas:
-
-```bash
-cp .env.example .env.production
-# Isi domain, origin layanan, Google OAuth, private key, dan identity secret.
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out priv.pem
-openssl rand -hex 32
-
-docker compose --env-file .env.production -f infra/docker-compose.yml up -d --build
-```
-
-Validasi konfigurasi Caddy sebelum deploy bila binary tersedia:
-
-```bash
-caddy validate --config infra/Caddyfile --adapter caddyfile
-```
-
-Panduan lengkap, DNS, OAuth redirect URI, health check, rotasi kunci dan operasi tersedia di [`docs/DEPLOY-VPS.md`](./docs/DEPLOY-VPS.md).
-
-## Keamanan
-
-- Cookie sesi API bersifat `HttpOnly`, `SameSite=Lax`; produksi memakai `Secure` dan default `__Host-mysuka_session`.
-- Logout memakai POST serta pemeriksaan Origin.
-- Return URL disaring agar tidak melakukan open redirect.
-- Handoff JWT berttl 120 detik, scope layanan dan `jti`.
-- SISKA tidak mendapat widget dan mendapat cookie/header isolasi ketat.
-- CSP, HSTS, `nosniff`, frame denial dan permission policy diterapkan oleh Next/Caddy.
-- Secret/kunci privat tidak ditempatkan di Next.js atau browser.
-- Endpoint dokumentasi OpenAPI dinonaktifkan di produksi.
-
-## Batasan saat ini
-
-- Google adalah penyedia login saat ini; adaptor kampus/SSO masih dapat ditambahkan karena desain identitas memisahkan penyedia dari pembentukan JWT.
-- `deriveUser` masih memakai email sebagai `campus_id` dan belum membaca fakultas/prodi dari direktori kampus.
-- JWKS saat ini hanya memuat satu kunci; rotasi kunci tanpa downtime membutuhkan dukungan multi-kunci.
-- Rate limit berada dalam memori satu worker FastAPI. Replikasi produksi membutuhkan Redis atau rate limiting pada edge.
-- Penggantian token handoff di URL menjadi authorization code + PKCE direkomendasikan pada kontrak v1.1.
-- Lighthouse dan validasi Caddy belum dapat dijalankan di semua lingkungan tanpa Chrome/Caddy.
-- CSP masih memakai `'unsafe-inline'` untuk skrip karena Next menyisipkan inline script.
+---
 
 ## Kontribusi
 
-1. Jalankan `npm run lint`, `npm run typecheck`, `npm run test` dan `npm run api:test`.
-2. Pastikan `npm run assets:check` berhasil setelah mengubah token atau navbar.
-3. Jalankan `npm run build` sebelum deploy.
-4. Ikuti kontrak pada `docs/ADOPSI-MICROAPP.md` ketika menambah atau memodifikasi micro-app.
+1. Pastikan `npm run quality` dan `npm run lint` lulus sebelum membuka PR.
+2. Jalankan `npm run assets:check` setiap kali mengubah `design-system/tokens.json` atau `navbar/`.
+3. Ikuti panduan [`docs/ADOPSI-MICROAPP.md`](./docs/ADOPSI-MICROAPP.md) saat mengintegrasikan atau memperbarui micro-app.

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 540" width="100%" role="img" aria-label="Diagram Arsitektur My-SUKA Portal">
+  <defs>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#155E38" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1C5DA8" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A8540A" />
+    </marker>
+    <marker id="arrow-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7A5A00" />
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1138" height="538" rx="16" fill="#F8FAFC" stroke="#DCE7E0" stroke-width="2" />
+
+  <text x="32" y="38" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20" font-weight="700" fill="#14261B">Arsitektur My-SUKA Portal</text>
+  <text x="32" y="58" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="500" fill="#44574B">Edge Routing · SSO PKCE S256 · Identity Server · Shared Design System</text>
+
+  <!-- Edges -->
+  <path d="M 172 263 L 233 263" fill="none" stroke="#155E38" stroke-width="2" marker-end="url(#arrow-green)" />
+  <rect x="179" y="241" width="48" height="18" rx="4" fill="#F8FAFC" />
+  <text x="203" y="254" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#14261B">HTTPS</text>
+
+  <path d="M 420 236 L 456 236 L 456 122 L 498 122" fill="none" stroke="#155E38" stroke-width="2" marker-end="url(#arrow-green)" />
+  <rect x="424" y="156" width="64" height="18" rx="4" fill="#F8FAFC" />
+  <text x="456" y="169" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#14261B">Portal UI</text>
+
+  <path d="M 420 263 L 498 263" fill="none" stroke="#155E38" stroke-width="2" marker-end="url(#arrow-green)" />
+  <rect x="435" y="243" width="46" height="18" rx="4" fill="#F8FAFC" />
+  <text x="458" y="256" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#14261B">/api/*</text>
+
+  <path d="M 420 290 L 456 290 L 456 427 L 493 427" fill="none" stroke="#155E38" stroke-width="2" marker-end="url(#arrow-green)" />
+  <rect x="419" y="346" width="74" height="18" rx="4" fill="#F8FAFC" />
+  <text x="456" y="359" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#14261B">strip cookie</text>
+
+  <path d="M 617 218 L 617 169" fill="none" stroke="#1C5DA8" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <rect x="577" y="184" width="80" height="18" rx="4" fill="#F8FAFC" />
+  <text x="617" y="197" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#1C5DA8">JWT RS256</text>
+
+  <path d="M 617 308 L 617 373" fill="none" stroke="#1C5DA8" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <rect x="556" y="331" width="122" height="18" rx="4" fill="#F8FAFC" />
+  <text x="617" y="344" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#1C5DA8">Handoff JWT + PKCE</text>
+
+  <path d="M 735 242 L 788 242 L 788 142 L 853 142" fill="none" stroke="#A8540A" stroke-width="2" marker-end="url(#arrow-amber)" />
+  <rect x="750" y="176" width="76" height="18" rx="4" fill="#F8FAFC" />
+  <text x="788" y="189" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#A8540A">OIDC Login</text>
+
+  <path d="M 735 269 L 853 269" fill="none" stroke="#155E38" stroke-width="2" marker-end="url(#arrow-green)" />
+  <rect x="757" y="249" width="76" height="18" rx="4" fill="#F8FAFC" />
+  <text x="795" y="262" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#14261B">Cek active</text>
+
+  <path d="M 735 96 L 1114 96 L 1114 426 L 1097 426" fill="none" stroke="#7A5A00" stroke-width="2" marker-end="url(#arrow-gold)" />
+  <rect x="888" y="86" width="94" height="18" rx="4" fill="#F8FAFC" />
+  <text x="935" y="99" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#7A5A00">Serve /assets/*</text>
+
+  <path d="M 855 426 L 742 426" fill="none" stroke="#7A5A00" stroke-width="2" marker-end="url(#arrow-gold)" />
+  <rect x="752" y="405" width="92" height="18" rx="4" fill="#F8FAFC" />
+  <text x="798" y="418" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#7A5A00">Theme &amp; Navbar</text>
+
+  <!-- Nodes -->
+  <rect x="32" y="225" width="140" height="76" rx="10" fill="#FFFFFF" stroke="#155E38" stroke-width="2" />
+  <text x="102" y="259" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#14261B">Pengguna</text>
+  <text x="102" y="278" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">(Browser)</text>
+
+  <rect x="235" y="210" width="185" height="106" rx="10" fill="#E4F1E8" stroke="#155E38" stroke-width="2" />
+  <text x="327" y="246" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#14261B">Caddy 2 (Edge)</text>
+  <text x="327" y="268" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">TLS · Origin Routing</text>
+  <text x="327" y="286" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">Security Headers</text>
+
+  <rect x="500" y="77" width="235" height="90" rx="10" fill="#155E38" stroke="#0F4A2C" stroke-width="2" />
+  <text x="617" y="109" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Portal Web</text>
+  <text x="617" y="130" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#DCEBE2">Next.js 15 :3000</text>
+  <text x="617" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#DCEBE2">App Router · Verifikasi JWKS</text>
+
+  <rect x="500" y="218" width="235" height="90" rx="10" fill="#155E38" stroke="#0F4A2C" stroke-width="2" />
+  <text x="617" y="248" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Portal API</text>
+  <text x="617" y="269" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#DCEBE2">FastAPI :8000</text>
+  <text x="617" y="287" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#DCEBE2">OIDC · RS256 · JWKS · Widget</text>
+
+  <rect x="495" y="375" width="245" height="105" rx="10" fill="#FFFFFF" stroke="#155E38" stroke-width="2" />
+  <text x="617" y="407" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#14261B">Micro-app Upstream (6)</text>
+  <text x="617" y="429" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">SISKA · CampusFix · SukaKetemu</text>
+  <text x="617" y="449" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">TERAS-SC · Box Archive · PaaS</text>
+
+  <rect x="855" y="105" width="240" height="74" rx="10" fill="#FBF0E4" stroke="#A8540A" stroke-width="1.5" />
+  <text x="975" y="138" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#14261B">Google OAuth / OIDC</text>
+  <text x="975" y="158" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">Penyedia Identitas Kampus</text>
+
+  <rect x="855" y="226" width="240" height="86" rx="10" fill="#E4F1E8" stroke="#155E38" stroke-width="1.5" />
+  <text x="975" y="263" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#14261B">Identity Server</text>
+  <text x="975" y="284" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">PostgreSQL (users.id UUID)</text>
+
+  <rect x="855" y="382" width="240" height="88" rx="10" fill="#FBF0E4" stroke="#C59B27" stroke-width="1.5" />
+  <text x="975" y="414" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#14261B">Shared Assets</text>
+  <text x="975" y="434" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">tokens.css (--ms-*)</text>
+  <text x="975" y="452" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#44574B">superapp-navbar.js</text>
+</svg>
