@@ -43,9 +43,12 @@ http://mysuka.web.id {
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
-        Permissions-Policy "camera=(), microphone=(), geolocation=()"
         -Server
     }
+    @restrict_permissions not path /sukaketemu /sukaketemu/*
+    header @restrict_permissions Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    @sukaketemu_camera path /sukaketemu /sukaketemu/*
+    header @sukaketemu_camera Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 
     # Dokumentasi API tidak dipublikasikan
     @apidocs path /api/docs /api/docs/* /api/redoc /api/redoc/* /api/openapi.json
