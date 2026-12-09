@@ -22,7 +22,7 @@ Portal menghubungkan 6 layanan independen sesuai **Kontrak SSO Final v1.1.0**:
 
 | Layanan | ID | Path / Origin | Fungsi |
 | :--- | :--- | :--- | :--- |
-| **SISKA** | `siska` | Origin terpisah (`SISKA_PUBLIC_HOST`) | Layanan pengaduan dan perlindungan (isolasi ketat &amp; dukungan pelapor anonim) |
+| **SISKA** | `siska` | `/siska` | Layanan pengaduan dan perlindungan (isolasi ketat &amp; dukungan pelapor anonim) |
 | **CampusFix** | `campusfix` | `/campusfix` | Pelaporan dan pelacakan kerusakan fasilitas kampus |
 | **SukaKetemu** | `sukaketemu` | `/sukaketemu` | Pencarian dan pelaporan barang hilang/temu |
 | **TERAS-SC** | `terassc` | `/terassc` | Administrasi dan operasional Student Center |
@@ -44,7 +44,7 @@ Portal menghubungkan 6 layanan independen sesuai **Kontrak SSO Final v1.1.0**:
 | Nama | Peran | Fokus &amp; Tanggung Jawab Utama |
 | :--- | :--- | :--- |
 | **Bayu** | **Project Manager &amp; Frontend Lead** | Memimpin koordinasi teknis lintas tim layanan mitra, penyusunan kontrak integrasi (SSO, context-aware theming, dan standar adopsi micro-app), serta mengawal pengembangan antarmuka Portal Web (Next.js App Router, React, TypeScript), design system, komponen navigasi bersama (<superapp-navbar>), dan jaminan kualitas rilis ekosistem My-SUKA. |
-| **Hannah** | **UI/UX &amp; Design System Lead** | Perancangan antarmuka Portal Utama (Login, Katalog, Dashboard, Profil), penyusunan Design System, dan pengujian UAT. |
+| **Hannah** | **UI/UX &amp; Design System Lead** | Perancangan antarmuka Portal Utama (Login, Katalog, Dashboard, Profil), penyusunan Design System, dan pengujian UAT ([Figma](https://www.figma.com/design/27qAYGDZ57f8ROJE6HzU9H/SuperApp-UIN?node-id=4-59&p=f&t=PMufsC75nBhae4C7-0)). |
 | **Zamroni** | **Backend Lead &amp; CI/CD Lead** | Merancang dan mengimplementasikan arsitektur autentikasi terpusat (SSO/OIDC dengan Authorization Code + PKCE S256 dan JWT RS256/JWKS), direktori identitas terpusat (identity-server berbasis PostgreSQL), layanan portal-api (FastAPI) beserta agregator widget BFF, serta SDK integrasi (microapp-kit) dan suite pengujian keamanan untuk menghubungkan seluruh layanan mitra dalam ekosistem My-SUKA. |
 | **Chairul** | **Frontend (Support)** | Membantu Frontend Lead dalam mengimplementasikan komponen dan fungsionalitas frontend, serta membantu dalam pengembangan fitur-fitur baru Portal Utama, katalog layanan, dashboard, profil pengguna, dan komponen navigasi lintas layanan. |
 | **Salman** | **Tester** | Melakukan pengujian fungsionalitas dan keamanan aplikasi, serta membantu dalam pengembangan fitur-fitur baru Portal Utama, katalog layanan, dashboard, profil pengguna, dan komponen navigasi lintas layanan. |
